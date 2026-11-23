@@ -1,0 +1,10 @@
+# Pemetaan AWALAN nama toko -> account pada master jadwal promo (kolom "Group/Account Toko").
+# Nama account di file jadwal promo otomatis ikut dipakai sebagai awalan (mis. "LION SUPERINDO MAMPANG" -> LION SUPERINDO).
+# Tambahkan di sini bila nama toko di laporan call tidak diawali nama account-nya.
+# Awalan dicocokkan per kata di awal nama toko, huruf besar/kecil diabaikan; awalan terpanjang menang.
+
+IDM: ["INDOMARET"]
+SAT: ["ALFAMART"]            # asumsi: SAT = Alfamart (Sumber Alfaria Trijaya); ubah bila salah
+MIDI: ["ALFAMIDI"]
+HARVEST: ["HAPPY HARVEST"]
+"GRAND LUCKY": ["GRANDLUCKY"]

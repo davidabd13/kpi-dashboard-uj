@@ -1,0 +1,17 @@
+# Ping Supabase tiap 3 hari agar project free tier tidak auto-pause (7 hari tanpa aktivitas).
+# Isi secret repo: SUPABASE_URL dan SUPABASE_ANON_KEY (Settings > Secrets and variables > Actions).
+name: keepalive
+on:
+  schedule:
+    - cron: "0 2 */3 * *"
+  workflow_dispatch: {}
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping fungsi ping() di Supabase
+        run: |
+          curl -fsS -X POST "${{ secrets.SUPABASE_URL }}/rest/v1/rpc/ping" \
+            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -H "Content-Type: application/json" -d '{}'

@@ -1,0 +1,93 @@
+# Pemetaan kolom file upload (xlsx/csv) -> nama kolom internal.
+# header: nama kolom yang diterima (tidak peka huruf besar/kecil; spasi dan _ dianggap sama)
+# tipe: teks | tanggal | jam | angka | boolean   wajib: kolom harus ada   isi: nilai tak boleh kosong
+# huruf: besar | kecil   nilai_valid: daftar nilai yang diterima
+
+laporan_call:
+  # SATU file: itinerary + actual call. Master manpower, absensi (jam masuk = check-in pertama per hari)
+  # dan realisasi visit diturunkan otomatis dari file ini.
+  tanggal:     {header: ["Tanggal", "Tgl"], tipe: tanggal, wajib: true, isi: true}
+  regional:    {header: ["Regional"], wajib: true, isi: true}
+  area:        {header: ["Area", "Wilayah"]}
+  nama:        {header: ["SPG-MD", "SPG MD", "Nama SPG-MD", "Nama"], wajib: true, isi: true}
+  jabatan:     {header: ["Jabatan", "Peran"], wajib: true, isi: true, huruf: besar, nilai_valid: ["MD MIX", "MD MOD", "SPG"]}
+  toko:        {header: ["Toko", "Nama Toko"], wajib: true, isi: true}
+  actual_call: {header: ["Actual Call", "Actual"], tipe: angka, wajib: true, isi: true}
+  check_in:    {header: ["Check In", "Check-in"], tipe: jam}
+  check_out:   {header: ["Check Out", "Check-out"], tipe: jam}
+  durasi:      {header: ["Durasi"]}
+
+price_facing:
+  # Diupload admin: toko yang sudah ada datanya + jumlah salah. Kolom identitas sama dengan referensi toko mandatory.
+  id_manpower:  {header: ["Nama SPG-MD", "SPG-MD", "Nama SPG MD", "ID Manpower", "ID MP", "Nama"], wajib: true, isi: true, huruf: besar}
+  jabatan:      {header: ["Jabatan"], huruf: besar}
+  area:         {header: ["Area"]}
+  id_outlet:    {header: ["ID Outlet", "Id Outlet", "Kode Outlet"]}
+  kode_toko:    {header: ["Nama Toko", "Toko", "Kode Toko", "Store Code"], wajib: true, isi: true, huruf: besar}
+  jumlah_salah: {header: ["Jumlah Salah", "Salah"], tipe: angka, wajib: true, isi: true}
+  jumlah_item:  {header: ["Jumlah Item", "Total Item", "Jumlah SKU"], tipe: angka}
+
+dokumentasi_sewa:
+  id_manpower:   {header: ["Nama SPG-MD", "SPG-MD", "Nama SPG MD", "ID Manpower", "ID MP", "Nama"], wajib: true, isi: true, huruf: besar}
+  tanggal:       {header: ["Tanggal", "Tgl"], tipe: tanggal, wajib: true, isi: true}
+  kode_toko:     {header: ["Nama Toko", "Toko", "Kode Toko", "Store Code"], wajib: true, isi: true, huruf: besar}
+  account:       {header: ["Account", "Akun"], huruf: besar}
+  jenis_display: {header: ["Jenis Display", "Display"]}
+  id_skp:        {header: ["ID SKP", "SKP"]}
+  ada_foto:      {header: ["Ada Foto", "Foto"], tipe: boolean}
+  link_foto:     {header: ["Link Foto", "Link"]}
+
+promo_own:
+  # Dari laporan aktivitas promo di aplikasi MD. Kolom lain di file (Regional, Area, ID Toko, Chanel, Month, Periode,
+  # Durasi, Mekanisme, Periode Mulai/Akhir) otomatis diabaikan, jadi file boleh diunggah apa adanya.
+  tanggal:      {header: ["Tanggal", "Tanggal Visit", "Tgl"], tipe: tanggal, wajib: true, isi: true}
+  id_manpower:  {header: ["SPG-MD", "Nama SPG-MD", "Nama SPG MD", "ID Manpower", "ID MP", "Nama"], wajib: true, isi: true, huruf: besar}
+  kode_toko:    {header: ["Nama Toko", "Toko", "Kode Toko", "Store Code"], wajib: true, isi: true, huruf: besar}
+  account:      {header: ["Account", "Akun"], huruf: besar}
+  promo:        {header: ["Nama Promo", "Promo"], wajib: true, isi: true}
+  produk:       {header: ["Varian", "PRODUK", "Produk"], wajib: true, isi: true}
+  status_input: {header: ["Status Input", "Status"], di_template: false}
+
+expired_date:
+  id_manpower:     {header: ["Nama SPG-MD", "SPG-MD", "Nama SPG MD", "ID Manpower", "ID MP", "Nama"], wajib: true, isi: true, huruf: besar}
+  tanggal:         {header: ["Tanggal Input", "Tanggal", "Tgl"], tipe: tanggal, wajib: true, isi: true}
+  kode_toko:       {header: ["Nama Toko", "Toko", "Kode Toko", "Store Code"], wajib: true, isi: true, huruf: besar}
+  sku:             {header: ["SKU", "Kode SKU"]}
+  tanggal_expired: {header: ["Tanggal Expired", "Expired Date", "ED"], tipe: tanggal}
+  qty:             {header: ["Qty", "Jumlah"], tipe: angka}
+
+list_skp:
+  id_skp:          {header: ["ID SKP", "SKP"], wajib: true, isi: true}
+  kode_toko:       {header: ["Nama Toko", "Toko", "Kode Toko", "Store Code"], wajib: true, isi: true, huruf: besar}
+  nama_toko:       {header: ["Nama Toko"]}
+  account:         {header: ["Account", "Akun"], huruf: besar}
+  area:            {header: ["Area"]}
+  id_manpower:     {header: ["Nama SPG-MD", "SPG-MD", "Nama SPG MD", "ID Manpower", "ID MP", "Nama"], wajib: true, huruf: besar}
+  jenis_display:   {header: ["Jenis Display", "Display"]}
+  jumlah_titik:    {header: ["Jumlah Titik", "Titik"], tipe: angka}
+  tanggal_mulai:   {header: ["Tanggal Mulai", "Mulai"], tipe: tanggal}
+  tanggal_selesai: {header: ["Tanggal Selesai", "Selesai"], tipe: tanggal}
+  min_dokumentasi: {header: ["Min Dokumentasi per Bulan", "Min Dokumentasi", "Min Dok"], tipe: angka}
+  status:          {header: ["Status"]}
+
+ref_pf_mandatory:
+  # Toko mandatory price & facing PER SPG-MD (urutan kolom: nama, jabatan, area, id outlet, nama toko)
+  id_manpower: {header: ["Nama SPG-MD", "SPG-MD", "Nama SPG MD", "ID Manpower", "ID MP", "Nama"], wajib: true, isi: true, huruf: besar}
+  jabatan:     {header: ["Jabatan"], huruf: besar}
+  area:        {header: ["Area"]}
+  id_outlet:   {header: ["ID Outlet", "Id Outlet", "Kode Outlet"]}
+  kode_toko:   {header: ["Nama Toko", "Toko", "Kode Toko", "Store Code"], wajib: true, isi: true, huruf: besar}
+
+ref_promo_wajib:
+  # Master jadwal promo (format template "Template_Master_Jadwal_Promo"); berlaku untuk SEMUA toko pada account tsb
+  # selama tanggal visit berada di antara Tgl Awal dan Tgl Akhir.
+  nomor:        {header: ["No"], tipe: angka}
+  account:      {header: ["Group/Account Toko", "Group Account Toko", "Account", "Akun"], wajib: true, isi: true, huruf: besar}
+  promo:        {header: ["Nama Promo", "Promo"], wajib: true, isi: true}
+  mekanisme:    {header: ["Mekanisme Promo", "Mekanisme"]}
+  tgl_awal:     {header: ["Tgl Awal Promo", "Tanggal Awal Promo", "Tgl Awal"], tipe: tanggal, wajib: true, isi: true}
+  tgl_akhir:    {header: ["Tgl Akhir Promo", "Tanggal Akhir Promo", "Tgl Akhir"], tipe: tanggal, wajib: true, isi: true}
+  produk:       {header: ["PRODUK", "Produk"]}
+  brand:        {header: ["BRAND", "Brand"]}
+  ukuran:       {header: ["ACTUAL SIZE", "Actual Size"]}
+  product_line: {header: ["PRODUCT LINE", "Product Line"]}

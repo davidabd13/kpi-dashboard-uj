@@ -1,0 +1,120 @@
+"""Menu 7 (admin): bobot & aturan skor, kategori, pengguna."""
+import pandas as pd
+import streamlit as st
+
+from core import auth, sesi
+from services import alasan_service, konfigurasi
+from services.galat import GagalValidasi, TidakBerwenang
+from ui import tema
+from ui.tema import K
+
+u = auth.wajib_peran("admin")
+tema.header("Pengaturan", "Bobot, aturan skor, kategori, dan pengguna", "⚙️")
+cfg = sesi.cfg()
+tab_bobot, tab_aturan, tab_kat, tab_alasan, tab_user = st.tabs(["⚖️ Bobot", "📏 Aturan skor", "🏷️ Kategori skor", "📝 Alasan adjustment", "👤 Pengguna"])
+
+LABEL_BOBOT = {"absensi_keterlambatan": "Absensi: Keterlambatan", "absensi_izin": "Absensi: Izin/ketidakhadiran",
+               "price_facing_kelengkapan": "Price & Facing: Kelengkapan", "price_facing_akurasi": "Price & Facing: Akurasi",
+               "dokumentasi": "Dokumentasi Sewa", "promo": "Promo Own", "expired": "Expired Date"}
+
+with tab_bobot:
+    st.caption("Bobot dinormalkan ke 100 otomatis. Isi 0 untuk mengeluarkan komponen pada tipe tertentu "
+               "(bobotnya dibagi ulang proporsional).")
+    cakupan = st.selectbox("Berlaku untuk", ["semua", "MD MIX", "MD MOD", "SPG"],
+                           format_func=lambda x: "Semua tipe (default)" if x == "semua" else x)
+    dasar = dict(cfg["bobot"]) if cakupan == "semua" else dict(cfg.get("per_tipe", {}).get(cakupan, {}).get("bobot", cfg["bobot"]))
+    baru = {k: st.number_input(LABEL_BOBOT[k], min_value=0.0, max_value=100.0, value=float(dasar.get(k, 0)), step=1.0,
+                               key=f"b_{cakupan}_{k}") for k in LABEL_BOBOT}
+    st.write(f"Total bobot saat ini: **{sum(baru.values()):g}**")
+    if st.button("Simpan bobot", type="primary"):
+        try:
+            konfigurasi.simpan_pengaturan(sesi.repo(), u, "bobot", cakupan, baru)
+        except (GagalValidasi, TidakBerwenang) as e:
+            st.error(str(e))
+        else:
+            sesi.muat_ulang()
+            st.success("Bobot disimpan. Berlaku pada perhitungan/upload berikutnya; periode yang sudah ditutup tidak berubah.")
+
+with tab_aturan:
+    a = cfg["aturan"]
+    n1 = st.number_input("Toleransi keterlambatan (kali)", 0, 31, int(a["toleransi_terlambat"]))
+    n2 = st.number_input("Pengurangan per keterlambatan di atas toleransi (poin)", 0.0, 50.0, float(a["pengurangan_per_terlambat"]), 0.5)
+    n3 = st.number_input("Pengurangan per hari izin tanpa keterangan (poin)", 0.0, 50.0, float(a["pengurangan_per_izin_tanpa_keterangan"]), 0.5)
+    n4 = st.number_input("Batas salah price & facing (%)", 1.0, 100.0, float(a["batas_salah_price_facing"]) * 100, 1.0)
+    n5 = st.number_input("Batas pencapaian penuh (%)", 1.0, 100.0, float(a["batas_pencapaian_penuh"]) * 100, 1.0)
+    h = st.number_input("Batas pengajuan adjustment (hari setelah upload)", 0, 60, int(cfg["proses"]["batas_adjustment_hari"]))
+    if st.button("Simpan aturan", type="primary"):
+        konfigurasi.simpan_pengaturan(sesi.repo(), u, "aturan", "semua", {
+            "toleransi_terlambat": int(n1), "pengurangan_per_terlambat": n2, "pengurangan_per_izin_tanpa_keterangan": n3,
+            "batas_salah_price_facing": n4 / 100, "batas_pencapaian_penuh": n5 / 100})
+        konfigurasi.simpan_pengaturan(sesi.repo(), u, "proses", "semua", {
+            **cfg["proses"], "batas_adjustment_hari": int(h)})
+        sesi.muat_ulang()
+        st.success("Aturan disimpan.")
+
+with tab_kat:
+    df = pd.DataFrame(cfg["kategori_skor"])
+    edit = st.data_editor(df, num_rows="dynamic", hide_index=True, use_container_width=True,
+                          column_config={"min": st.column_config.NumberColumn("Skor minimum", min_value=0, max_value=100),
+                                         "nama": "Nama kategori"})
+    if st.button("Simpan kategori", type="primary"):
+        data = edit.dropna().to_dict("records")
+        if not data or min(x["min"] for x in data) != 0:
+            st.error("Harus ada satu kategori dengan skor minimum 0")
+        else:
+            konfigurasi.simpan_pengaturan(sesi.repo(), u, "kategori_skor", "semua", data)
+            sesi.muat_ulang()
+            st.success("Kategori disimpan.")
+
+with tab_alasan:
+    st.caption("Daftar alasan yang muncul sebagai dropdown saat TL mengajukan adjustment. TL tetap wajib menulis keterangan "
+               "(teks bebas). Alasan tidak dihapus agar riwayat tetap utuh; nonaktifkan saja bila tidak dipakai.")
+    alasan = pd.DataFrame(alasan_service.daftar_alasan(sesi.repo()))
+    if alasan.empty:
+        alasan = pd.DataFrame(columns=["kode", "nama", "wajib_bukti", "aktif", "urutan"])
+    edit_alasan = st.data_editor(alasan[["kode", "nama", "wajib_bukti", "aktif", "urutan"]], num_rows="dynamic", hide_index=True,
+                                 use_container_width=True, disabled=["kode"], key="editor_alasan",
+                                 column_config={"kode": "Kode (otomatis)", "nama": "Nama alasan",
+                                                "wajib_bukti": st.column_config.CheckboxColumn("Wajib link bukti"),
+                                                "aktif": st.column_config.CheckboxColumn("Aktif"),
+                                                "urutan": st.column_config.NumberColumn("Urutan", min_value=1, step=1)})
+    if st.button("Simpan alasan", type="primary"):
+        try:
+            n = alasan_service.simpan_alasan(sesi.repo(), u, edit_alasan.to_dict("records"))
+        except (GagalValidasi, TidakBerwenang) as e:
+            st.error(str(e))
+        else:
+            sesi.muat_ulang()
+            st.success(f"{n} alasan disimpan.")
+
+with tab_user:
+    kolom = "id,username,nama,peran,wilayah,aktif,wajib_ganti_password,login_terakhir"
+    pengguna = pd.DataFrame(sesi.repo().semua("pengguna", kolom=kolom, urut="username"))
+    tema.tabel(pengguna, [K("username", "Nama pengguna", "pill"), K("nama", "Nama"), K("peran", "Peran"), K("wilayah", "Wilayah"),
+                          K("aktif", "Aktif", "bool"), K("wajib_ganti_password", "Wajib ganti password", "bool"),
+                          K("login_terakhir", "Login terakhir", "tgl")], tinggi=300)
+    c1, c2 = st.columns(2)
+    with c1:
+        st.markdown("**Reset password**")
+        pilih = st.selectbox("Pengguna", pengguna["id"].tolist(),
+                             format_func=lambda i: pengguna[pengguna["id"] == i].iloc[0]["username"])
+        if st.button("Reset ke password awal"):
+            sesi.repo().rpc("reset_password_awal", {"p_user": pilih})
+            st.success("Password direset ke 123456; pengguna wajib menggantinya saat login.")
+    with c2:
+        st.markdown("**Tambah pengguna**")
+        with st.form("form_user", clear_on_submit=True):
+            un = st.text_input("Nama pengguna (untuk login)")
+            nm = st.text_input("Nama lengkap")
+            pr = st.selectbox("Peran", ["tl", "admin"])
+            wl = st.text_input("Wilayah (untuk TL)")
+            if st.form_submit_button("Tambah"):
+                if not un.strip() or not nm.strip():
+                    st.error("Nama pengguna dan nama lengkap wajib diisi")
+                else:
+                    try:
+                        sesi.repo().rpc("buat_pengguna", {"p_username": un, "p_nama": nm, "p_peran": pr, "p_wilayah": wl})
+                    except Exception as e:  # noqa: BLE001
+                        st.error(f"Gagal menambah pengguna: {e}")
+                    else:
+                        st.success("Pengguna ditambahkan dengan password awal 123456 (wajib ganti saat login pertama).")

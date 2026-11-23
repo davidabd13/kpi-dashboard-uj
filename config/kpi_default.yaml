@@ -1,0 +1,58 @@
+# Konfigurasi KPI awal. Nanti bisa ditimpa dari tabel pengaturan_kpi (menu Pengaturan).
+# Bobot tidak harus berjumlah 100: sistem menormalkan ke 100 otomatis.
+# Bobot 0 = komponen dikeluarkan untuk peran itu (bobot dibagi ulang proporsional).
+
+bobot:
+  absensi_keterlambatan: 15
+  absensi_izin: 10
+  price_facing_kelengkapan: 15
+  price_facing_akurasi: 10
+  dokumentasi: 20
+  promo: 20
+  expired: 10
+
+aturan:
+  toleransi_terlambat: 3
+  pengurangan_per_terlambat: 3
+  pengurangan_per_izin_tanpa_keterangan: 2.5
+  batas_salah_price_facing: 0.20
+  batas_pencapaian_penuh: 0.95
+
+# Dasar penyebut komponen:
+#   visit      = toko yang benar-benar dikunjungi
+#   itinerary  = toko yang direncanakan
+#   referensi  = (khusus price_facing) SEMUA toko pada referensi mandatory milik manpower tsb, tanpa melihat visit
+dasar_penyebut:
+  price_facing: referensi
+  promo: visit
+  dokumentasi: itinerary
+  expired: itinerary
+
+# Check-in pertama sebelum jam ini dicatat sebagai "jam masuk janggal" (hanya catatan, tidak mengurangi skor).
+# Jam normal MD 06:00-09:00; SPG tergantung shift (pagi 06:00-10:00 atau siang sekitar 14:00, atur batas per SPG).
+jam_masuk_janggal_sebelum: "06:00"
+
+# Batas jam terlambat bila master manpower tidak mengisi jam_batas_masuk.
+jam_batas_default:
+  "MD MIX": "09:00"
+  "MD MOD": "09:00"
+  "SPG": "09:00"
+
+status:
+  hadir: ["hadir", "h", "masuk"]
+  izin: ["izin", "ijin", "i"]
+  sakit: ["sakit", "s"]
+  cuti: ["cuti", "c"]
+  alpha: ["alpha", "alfa", "a", "mangkir", "absen"]
+
+# Status input promo yang dianggap BELUM input. Kosong/lainnya dianggap sudah.
+status_input_belum: ["belum", "belum input", "tidak", "no", "n", "0", "false", "kosong"]
+
+kategori_skor:
+  - {min: 90, nama: "Sangat baik"}
+  - {min: 80, nama: "Baik"}
+  - {min: 70, nama: "Cukup"}
+  - {min: 0,  nama: "Perlu pembinaan"}
+
+# Override per tipe, contoh:  per_tipe: { SPG: { bobot: { dokumentasi: 0 } } }
+per_tipe: {}
