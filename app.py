@@ -4,7 +4,7 @@ import streamlit as st
 from core import auth, sesi
 from ui import tema
 
-st.set_page_config(page_title="KPI Dashboard MD & SPG", page_icon="📊", layout="wide")
+st.set_page_config(page_title="KPI Dashboard MD & SPG", page_icon=tema.ikon_halaman(), layout="wide")
 tema.terapkan()
 
 
@@ -69,9 +69,13 @@ menu = [
 ]
 if user["peran"] == "tl":
     menu += [st.Page("halaman/tim_saya.py", title="Tim Saya", icon="👥"),
-             st.Page("halaman/adjustment.py", title="Adjustment", icon="✏️")]
+             st.Page("halaman/jadwal_shift.py", title="Jadwal Shift", icon="🗓️"),
+             st.Page("halaman/adjustment.py", title="Adjustment", icon="✏️"),
+             st.Page("halaman/laporan.py", title="Laporan", icon="📤")]
 if user["peran"] == "admin":
-    menu += [st.Page("halaman/persetujuan.py", title="Persetujuan", icon="✅"),
+    menu += [st.Page("halaman/jadwal_shift.py", title="Jadwal Shift", icon="🗓️"),
+             st.Page("halaman/laporan.py", title="Laporan", icon="📤"),
+             st.Page("halaman/persetujuan.py", title="Persetujuan", icon="✅"),
              st.Page("halaman/update_data.py", title="Update Data (Admin)", icon="📦"),
              st.Page("halaman/pengaturan.py", title="Pengaturan", icon="⚙️")]
 halaman = st.navigation(menu, position="top")

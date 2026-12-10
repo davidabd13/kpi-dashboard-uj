@@ -32,11 +32,15 @@ dasar_penyebut:
 # Jam normal MD 06:00-09:00; SPG tergantung shift (pagi 06:00-10:00 atau siang sekitar 14:00, atur batas per SPG).
 jam_masuk_janggal_sebelum: "06:00"
 
-# Batas jam terlambat bila master manpower tidak mengisi jam_batas_masuk.
-jam_batas_default:
-  "MD MIX": "09:00"
-  "MD MOD": "09:00"
-  "SPG": "09:00"
+# Standar jam masuk per shift. Terlambat bila check-in PERTAMA hari itu melewati "batas". Datang lebih awal tidak masalah.
+#   pagi / siang : sesuai jadwal shift yang diisi TL (menu Jadwal Shift)
+#   mobile       : aturan MD (juga dipakai MD, dan SPG yang hari itu punya 2 toko atau lebih)
+# SPG 1 toko tanpa jadwal: sampai batas pagi atau di rentang siang = normal; lewat batas siang = terlambat;
+# di antaranya hanya dicatat "perlu penjelasan".
+shift:
+  pagi:   {awal: "06:00", batas: "09:00"}
+  siang:  {awal: "13:00", batas: "14:30"}
+  mobile: {awal: "06:00", batas: "09:00"}
 
 status:
   hadir: ["hadir", "h", "masuk"]

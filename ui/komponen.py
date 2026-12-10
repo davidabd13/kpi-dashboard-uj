@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import streamlit as st
 
+from ui import ingat
+
 NAMA_KOMPONEN = {
     ("absensi", "keterlambatan"): "Absensi: Keterlambatan",
     ("absensi", "izin"): "Absensi: Izin/ketidakhadiran",
@@ -78,5 +80,5 @@ def pilih_periode(daftar: list[dict], key: str, hanya_terbuka: bool = False, lab
         st.info("Belum ada data periode. Admin perlu mengunggah data terlebih dahulu di menu Update Data.")
         return None
     status = {p["id"]: p["status"] for p in daftar}
-    return st.selectbox(label, pilihan, key=key,
-                        format_func=lambda x: f"{x}  ({'ditutup' if status[x] == 'closing' else 'terbuka'})")
+    return ingat.selectbox(label, pilihan, "periode", key,
+                           format_func=lambda x: f"{x}  ({'ditutup' if status[x] == 'closing' else 'terbuka'})")

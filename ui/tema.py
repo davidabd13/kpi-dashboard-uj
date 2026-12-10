@@ -54,7 +54,7 @@ h1, h2, h3 {{ color: {t['teks']}; letter-spacing: -0.01em; font-weight: 700; }}
 .brand {{ display: flex; align-items: center; gap: 12px; }}
 .logo {{ width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, #1D4ED8, #E11D48); color: #fff;
         display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: .85rem; letter-spacing: .02em; }}
-.logo-img {{ height: 44px; width: auto; border-radius: 6px; }}
+.logo-img {{ height: 54px; width: auto; background: #fff; border: 1px solid {t['garis']}; border-radius: 10px; padding: 3px 8px; }}
 .brand-judul {{ font-weight: 700; font-size: 1.05rem; line-height: 1.2; }}
 .brand-sub {{ color: {t['teks_redup']}; font-size: .74rem; }}
 .chips {{ display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }}
@@ -116,7 +116,7 @@ table.tbl td.skor {{ white-space: nowrap; }}
 
 
 def terapkan() -> None:
-    st.markdown(_css(), unsafe_allow_html=True) 
+    st.markdown(_css(), unsafe_allow_html=True)
 
 
 @lru_cache(maxsize=1)
@@ -127,6 +127,15 @@ def _logo_html() -> str:
         if f.exists():
             return f'<img class="logo-img" alt="logo" src="data:{mime};base64,{base64.b64encode(f.read_bytes()).decode()}">'
     return '<div class="logo">KPI</div>'
+
+
+def ikon_halaman() -> str:
+    """Ikon tab browser: logo bila ada di assets/, kalau tidak emoji."""
+    for nama in ("logo.png", "logo.jpg"):
+        f = Path(__file__).resolve().parent.parent / "assets" / nama
+        if f.exists():
+            return str(f)
+    return "📊"
 
 
 def brand_html(sub: str = "") -> str:

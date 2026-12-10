@@ -33,7 +33,7 @@ class Repo:
         self.k = klien
 
     def semua(self, tabel: str, kolom: str = "*", eq: dict | None = None, dalam: dict | None = None,
-              urut: str | None = None) -> list[dict]:
+              urut: str | None = None, rentang: dict | None = None) -> list[dict]:
         """Ambil SEMUA baris (menembus batas 1000 baris per request)."""
         hasil, awal = [], 0
         while True:
@@ -42,6 +42,8 @@ class Repo:
                 q = q.eq(c, v)
             for c, vs in (dalam or {}).items():
                 q = q.in_(c, list(vs))
+            for c, (rendah, tinggi) in (rentang or {}).items():
+                q = q.gte(c, rendah).lte(c, tinggi)
             if urut:
                 q = q.order(urut)
             data = q.range(awal, awal + UKURAN_HALAMAN - 1).execute().data or []
@@ -77,6 +79,15 @@ class Repo:
 
     def hapus(self, tabel: str, **eq) -> None:
         q = self.k.table(tabel).delete()
+        for c, v in eq.items():
+            q = q.eq(c, v)
+        q.execute()
+
+    def hapus_dalam(self, tabel: str, kolom: str, nilai: list, **eq) -> None:
+        """Hapus baris dengan kolom bernilai salah satu dari `nilai` (dan sama dengan eq)."""
+        if not nilai:
+            return
+        q = self.k.table(tabel).delete().in_(kolom, list(nilai))
         for c, v in eq.items():
             q = q.eq(c, v)
         q.execute()

@@ -5,19 +5,22 @@ scorecard, dan mengelola adjustment dari Team Leader. Aplikasi ini **tidak mengu
 mengolah file yang diunggah admin.
 
 ## Tampilan
-Menu di atas, header merek, kartu putih, dan tabel header gelap mengikuti gaya stock_app. Letakkan logo di
-`assets/logo.png` (opsional; tanpa file ini tampil lencana "KPI"). Warna ada di `ui/tema.py`. Perlu Streamlit >= 1.46.
+Menu di atas, header merek, kartu putih, dan tabel header gelap mengikuti gaya stock_app. Logo ada di
+`assets/logo.png` (ganti file ini untuk mengubah logo; tanpa file ini tampil lencana "KPI"). Logo yang sama dipakai
+sebagai ikon tab browser. Warna ada di `ui/tema.py`. Perlu Streamlit >= 1.46.
 
 ## Struktur
 ```
 app.py                 login + menu per peran
-halaman/               ringkasan, scorecard, tim_saya, adjustment, persetujuan, update_data, pengaturan
+halaman/               ringkasan, scorecard, tim_saya, jadwal_shift, adjustment, laporan, persetujuan, update_data, pengaturan
 summary/               perhitungan skor (murni Python, tanpa Streamlit)
 services/              logika aplikasi + pembatasan akses (TL hanya timnya)
 core/                  koneksi Supabase, login, cache
-ui/                    tema (warna/CSS di ui/tema.py) dan komponen tampilan
+ui/                    tema (warna/CSS di ui/tema.py), komponen tampilan, pengingat filter (ui/ingat.py)
+ekspor/                pembuat Excel (excel.py), PPT dari template (ppt.py), klasifikasi absen (absen.py)
+assets/                logo.png dan template_monthly_review.pptx (template PPT Blesscom)
 config/                kpi_default.yaml (bobot & aturan), column_mapping.yaml (nama kolom file upload)
-sql/                   001 skema, 002 keamanan, 003 seed, 004 tambahan, 005-006 (database lama), 007 perbaikan
+sql/                   001 skema, 002 keamanan, 003 seed, 004 tambahan, 005-006 (database lama), 007 perbaikan, 008 jadwal shift
 tests/                 unit test (python -m unittest discover -s tests -t .)
 .github/workflows/     keepalive.yml (anti auto-pause)
 ```
@@ -26,9 +29,9 @@ tests/                 unit test (python -m unittest discover -s tests -t .)
 1. `python -m venv .venv && source .venv/bin/activate` (Windows: `.venv\Scripts\activate`)
 2. `pip install -r requirements.txt`
 3. Buat project Supabase, lalu di **SQL Editor** jalankan berurutan: `sql/001_schema.sql`, `002_keamanan.sql`,
-   `003_seed.sql`, `004_tambahan.sql`, lalu **`007_perbaikan.sql` (wajib untuk semua instalasi)**.
+   `003_seed.sql`, `004_tambahan.sql`, lalu **`007_perbaikan.sql` dan `008_jadwal_shift.sql` (wajib untuk semua instalasi)**.
    Database lama (sudah berjalan dari versi sebelumnya): jalankan juga `005_password_123456.sql` (password awal 123456)
-   dan `006_rincian_adjustment.sql` (kolom rincian temuan pada adjustment) bila belum, lalu `007_perbaikan.sql`.
+   dan `006_rincian_adjustment.sql` (kolom rincian temuan pada adjustment) bila belum, lalu `007_perbaikan.sql` dan `008_jadwal_shift.sql`.
 4. Salin `.streamlit/secrets.toml.example` menjadi `.streamlit/secrets.toml`, isi URL dan **service_role key**
    (Project Settings > API). Jangan commit file ini.
 5. Jalankan: `streamlit run app.py`
@@ -55,6 +58,28 @@ tests/                 unit test (python -m unittest discover -s tests -t .)
 
 Nama SPG-MD dan nama toko dicocokkan tanpa memperhatikan huruf besar/kecil dan spasi ganda. Pemetaan nama toko ke
 account promo ada di `config/account_alias.yaml` (mis. Indomaret = IDM, Alfamart = SAT).
+
+## Aturan penilaian yang perlu diketahui
+- **File input yang tidak diunggah = komponennya tidak dinilai** (bukan dihitung 0%), dan bobotnya dibagi ke komponen lain.
+  Berlaku untuk hasil price & facing, dokumentasi sewa, input promo, dan expired date. Pratinjau menampilkan
+  komponen yang tidak dinilai. File yang diunggah tetapi manpower tertentu tidak mengerjakan tetap dihitung 0.
+- **Batas terlambat mengikuti jadwal shift** yang diisi TL di menu **Jadwal Shift** (Pagi / Siang / Mobile / Libur, per SPG-MD per tanggal;
+  bisa isi cepat per rentang atau impor Excel). Terlambat bila check-in PERTAMA hari itu melewati batas shift; datang lebih awal tidak masalah.
+  Standar bawaan (bisa diubah di Pengaturan > Standar shift): Pagi sampai 09:00, Siang sampai 14:30 (rentang mulai 13:00), Mobile 09:00 (aturan MD).
+  Libur: tidak dinilai dan tidak dihitung "tanpa info".
+- **Tanpa jadwal:** MD memakai aturan Mobile (09:00). SPG yang hari itu punya 2 toko atau lebih = Mobile. SPG 1 toko: sampai 09:00 atau di rentang
+  13:00-14:30 = normal; lewat 14:30 = terlambat; di antaranya hanya dicatat "perlu penjelasan" (isi jadwal shift agar dinilai tegas).
+- **Perubahan jadwal baru berlaku setelah laporan call diunggah ulang** (admin). Halaman Jadwal Shift dan Update Data menampilkan peringatan bila
+  jadwal diubah setelah upload terakhir.
+- Check-in pertama sebelum 06:00 hanya dicatat (tidak mengurangi skor).
+
+## Laporan & export
+Menu **Laporan**: (1) **Excel** ringkasan (skor, total kesalahan per komponen dan per manpower, target call, absensi, temuan rinci, adjustment);
+(2) **PPT Monthly Review** memakai template di `assets/template_monthly_review.pptx` (Kuota Manpower, Absensi, Target Call terisi otomatis;
+Activity Own & Comp dan Key Issue tetap slide kosong untuk diisi TL). Tabel yang melebihi kapasitas template dipecah ke slide lanjutan.
+TL hanya mendapat timnya; admin memilih TL. Jenis absen pada PPT: SKD / S / I diambil dari alasan adjustment yang disetujui (atur "Jenis absen"
+di Pengaturan > Alasan adjustment); hari tanpa keterangan atau tidak di-adjust dihitung A. Untuk mengganti template, timpa file template
+(nama tabel dan label di slide dikenali dari isinya, jadi jangan mengubah teks label seperti "Manpower SPG" atau "Target Call SPG").
 
 ## Adjustment oleh TL
 - Alasan dipilih dari dropdown (diatur admin di Pengaturan > Alasan adjustment) dan TL wajib menulis keterangan bebas.

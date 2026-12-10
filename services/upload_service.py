@@ -6,6 +6,7 @@ import io
 
 import pandas as pd
 
+from services import jadwal_service
 from services.galat import GagalValidasi
 from services.skor_service import hitung_ulang_skor
 from services.umum import catat_audit, hari_ini, sekarang, wajib_admin
@@ -64,14 +65,10 @@ def hitung_pratinjau(repo, cfg: dict, hasil_validasi: dict[str, HasilValidasi], 
 
     _wajib_tipe_valid(data["master_manpower"])
 
-    # Jam batas masuk yang diatur TL (tersimpan di DB) dipakai bila file master tidak mengisinya.
-    tersimpan = {m["id_manpower"]: m.get("jam_batas_masuk") for m in repo.semua("manpower")}
     master = data["master_manpower"].copy()
-    master["jam_batas_masuk"] = [
-        ke_jam(r.jam_batas_masuk) or ke_jam(tersimpan.get(teks(r.id_manpower)))
-        or ke_jam(cfg["jam_batas_default"].get(norm_besar(r.tipe), "09:00"))
-        for r in master.itertuples(index=False)]
+    master["jam_batas_masuk"] = None                      # standar jam masuk kini per shift (jadwal_shift), bukan per orang
     data["master_manpower"] = master
+    data["jadwal_shift"] = jadwal_service.untuk_hitung(repo, periode)   # jadwal shift yang diisi TL
 
     hasil = hitung_periode(data, periode, cfg)
     hasil.peringatan = info + hasil.peringatan

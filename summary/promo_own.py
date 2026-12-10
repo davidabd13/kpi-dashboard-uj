@@ -22,6 +22,8 @@ def _berlaku(p: dict, tanggal) -> bool:
 
 
 def hitung(k: Konteks) -> tuple[list[dict], list[dict]]:
+    if not k.ada.get("promo_own", True):                   # file input promo tidak diunggah -> tidak dinilai
+        return [rumus.hitung_baris("promo", "total", 0, 0, 0, k.cfg, False)], []
     pakai_produk = "produk" in k.promo.columns and any(teks(x) for x in k.promo["produk"])
 
     def kunci_item(promo, produk) -> str:

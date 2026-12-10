@@ -5,7 +5,7 @@ from core import auth, sesi
 from services import adjustment_service as adj
 from services import data_service as ds
 from services.galat import GagalValidasi, TidakBerwenang
-from ui import tema
+from ui import ingat, tema
 from ui.komponen import fmt, label_manpower, label_temuan, nama_komponen, pilih_periode, ringkas_rincian
 from ui.tema import K
 
@@ -21,11 +21,15 @@ with tab_ajukan:
         p = next(x for x in daftar if x["id"] == periode)
         st.caption(f"Batas pengajuan: {(p.get('batas_adjustment') or '-')[:10]}")
         tim = sesi.manpower_tim(periode, u).sort_values("nama")
+        if not tim.empty:
+            area = ingat.multiselect("Area", sorted(tim["area"].dropna().unique()), "area", "adj_area")
+            if area:
+                tim = tim[tim["area"].isin(area)]
         if tim.empty:
-            st.info("Tidak ada anggota tim di periode ini.")
+            st.info("Tidak ada anggota tim pada periode/area ini.")
         else:
             pilihan = {i: label_manpower(i, n) for i, n in zip(tim["id_manpower"], tim["nama"])}
-            idm = st.selectbox("Manpower", list(pilihan), format_func=pilihan.get, key="adj_mp")
+            idm = ingat.selectbox("Manpower", list(pilihan), "manpower", "adj_mp", format_func=pilihan.get)
             rows = sesi.ringkasan_manpower(periode, idm, u)
             aktif = ds.daftar_adjustment(sesi.repo(), u, periode)
             terpakai = {}

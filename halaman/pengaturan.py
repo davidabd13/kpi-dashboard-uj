@@ -11,7 +11,7 @@ from ui.tema import K
 u = auth.wajib_peran("admin")
 tema.header("Pengaturan", "Bobot, aturan skor, kategori, dan pengguna", "⚙️")
 cfg = sesi.cfg()
-tab_bobot, tab_aturan, tab_kat, tab_alasan, tab_user = st.tabs(["⚖️ Bobot", "📏 Aturan skor", "🏷️ Kategori skor", "📝 Alasan adjustment", "👤 Pengguna"])
+tab_bobot, tab_aturan, tab_shift, tab_kat, tab_alasan, tab_user = st.tabs(["⚖️ Bobot", "📏 Aturan skor", "🕘 Standar shift", "🏷️ Kategori skor", "📝 Alasan adjustment", "👤 Pengguna"])
 
 LABEL_BOBOT = {"absensi_keterlambatan": "Absensi: Keterlambatan", "absensi_izin": "Absensi: Izin/ketidakhadiran",
                "price_facing_kelengkapan": "Price & Facing: Kelengkapan", "price_facing_akurasi": "Price & Facing: Akurasi",
@@ -52,6 +52,26 @@ with tab_aturan:
         sesi.muat_ulang()
         st.success("Aturan disimpan.")
 
+with tab_shift:
+    from summary.absensi import standar_shift
+    from summary.util import ke_jam
+    st.caption("Terlambat bila check-in PERTAMA hari itu melewati batas. Datang lebih awal tidak masalah. "
+               "Rentang siang dipakai untuk SPG 1 toko yang belum punya jadwal shift.")
+    std = standar_shift(cfg)
+    baru_shift = {}
+    for nama, judul in (("pagi", "Shift pagi"), ("siang", "Shift siang"), ("mobile", "Mobile / aturan MD")):
+        c1, c2 = st.columns(2)
+        awal_t = c1.text_input(f"{judul}: mulai (HH:MM)", f"{std[nama]['awal']:%H:%M}", key=f"sh_awal_{nama}")
+        batas_t = c2.text_input(f"{judul}: batas terlambat (HH:MM)", f"{std[nama]['batas']:%H:%M}", key=f"sh_batas_{nama}")
+        baru_shift[nama] = {"awal": awal_t, "batas": batas_t}
+    if st.button("Simpan standar shift", type="primary"):
+        if any(ke_jam(v) is None for d_ in baru_shift.values() for v in d_.values()):
+            st.error("Format jam harus HH:MM, contoh 09:00")
+        else:
+            konfigurasi.simpan_pengaturan(sesi.repo(), u, "shift", "semua", {n: {k_: f"{ke_jam(v):%H:%M}" for k_, v in d_.items()} for n, d_ in baru_shift.items()})
+            sesi.muat_ulang()
+            st.success("Standar shift disimpan. Berlaku pada perhitungan berikutnya (unggah ulang laporan call).")
+
 with tab_kat:
     df = pd.DataFrame(cfg["kategori_skor"])
     edit = st.data_editor(df, num_rows="dynamic", hide_index=True, use_container_width=True,
@@ -72,9 +92,14 @@ with tab_alasan:
     alasan = pd.DataFrame(alasan_service.daftar_alasan(sesi.repo()))
     if alasan.empty:
         alasan = pd.DataFrame(columns=["kode", "nama", "wajib_bukti", "aktif", "urutan"])
-    edit_alasan = st.data_editor(alasan[["kode", "nama", "wajib_bukti", "aktif", "urutan"]], num_rows="dynamic", hide_index=True,
+    if "jenis_absen" not in alasan.columns:
+        alasan["jenis_absen"] = None
+    alasan["jenis_absen"] = alasan["jenis_absen"].fillna("")
+    edit_alasan = st.data_editor(alasan[["kode", "nama", "jenis_absen", "wajib_bukti", "aktif", "urutan"]], num_rows="dynamic", hide_index=True,
                                  use_container_width=True, disabled=["kode"], key="editor_alasan",
                                  column_config={"kode": "Kode (otomatis)", "nama": "Nama alasan",
+                                                "jenis_absen": st.column_config.SelectboxColumn("Jenis absen (untuk PPT)", options=["", "SKD", "S", "I"],
+                                                                                              help="SKD = sakit dengan surat dokter, S = sakit tanpa SKD, I = izin. Kosongkan bila bukan alasan absen."),
                                                 "wajib_bukti": st.column_config.CheckboxColumn("Wajib link bukti"),
                                                 "aktif": st.column_config.CheckboxColumn("Aktif"),
                                                 "urutan": st.column_config.NumberColumn("Urutan", min_value=1, step=1)})

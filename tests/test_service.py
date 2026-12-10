@@ -24,9 +24,6 @@ class TestService(unittest.TestCase):
             {"id": "tl1", "username": "tl_jakarta1", "nama": "TL Jakarta 1", "peran": "tl", "wilayah": "Jakarta 1"},
             {"id": "tl2", "username": "tl_jakarta2", "nama": "Budi Santoso", "peran": "tl", "wilayah": "Jakarta 2"},
             {"id": "tl3", "username": "tl_outer", "nama": "TL Outer Island", "peran": "tl", "wilayah": "Outer Island"}])
-        # jam batas SPG yang sudah diatur TL sebelumnya
-        self.k.tabel("manpower").append({"id_manpower": "M003", "nama": "M003", "tipe": "SPG", "tl_id": "tl3",
-                                         "jam_batas_masuk": "10:00:00", "aktif": True})
         self.k.tabel("kategori_alasan").extend([
             {"kode": "sakit_izin_dokumen", "nama": "Sakit/izin berdokumen", "wajib_bukti": True},
             {"kode": "lainnya", "nama": "Lainnya", "wajib_bukti": False}])

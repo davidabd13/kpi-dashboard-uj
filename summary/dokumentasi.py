@@ -11,6 +11,8 @@ def _valid(r) -> bool:
 
 
 def hitung(k: Konteks) -> tuple[list[dict], list[dict]]:
+    if not k.ada.get("dokumentasi_sewa", True):            # file dokumentasi tidak diunggah -> tidak dinilai
+        return [rumus.hitung_baris("dokumentasi", "total", 0, 0, 0, k.cfg, False)], []
     itin_toko = {teks(x) for x in k.itinerary["kode_toko"]}
     docs = [r for r in k.dokumentasi.itertuples(index=False) if _valid(r)]
     seharusnya = terinput = 0

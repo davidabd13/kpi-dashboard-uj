@@ -6,7 +6,7 @@ from services.skor_service import total_sistem
 from summary.adjustment_calc import terapkan_adjustment
 from summary.config import konfigurasi_untuk
 from summary.scoring import kategori
-from ui import tema
+from ui import ingat, tema
 from ui.komponen import fmt, label_manpower, nama_komponen, pilih_periode, ringkas_rincian, teks_ringkas
 from ui.tema import K
 
@@ -21,9 +21,15 @@ with st.expander("🔎 Filter periode & manpower", expanded=True):
     if tim.empty:
         st.info("Belum ada manpower pada periode ini.")
         st.stop()
+    area = ingat.multiselect("Area", sorted(tim["area"].dropna().unique()), "area", "sc_area")
+    if area:
+        tim = tim[tim["area"].isin(area)]
+    if tim.empty:
+        st.info("Tidak ada manpower pada area yang dipilih.")
+        st.stop()
     tim = tim.sort_values("nama")
     pilihan = {i: label_manpower(i, n) for i, n in zip(tim["id_manpower"], tim["nama"])}
-    idm = st.selectbox("Manpower", list(pilihan), format_func=pilihan.get)
+    idm = ingat.selectbox("Manpower", list(pilihan), "manpower", "sc_mp", format_func=pilihan.get)
 info = tim[tim["id_manpower"] == idm].iloc[0]
 
 rows = sesi.ringkasan_manpower(periode, idm, u)

@@ -33,8 +33,11 @@ def simpan_alasan(repo, admin: dict, baris: list[dict]) -> int:
             while kode in dipakai:
                 kode, n = f"{dasar}_{n}", n + 1
         dipakai.add(kode)
+        jenis = str(b.get("jenis_absen") or "").strip().upper() or None
+        if jenis not in (None, "SKD", "S", "I"):
+            raise GagalValidasi(f"Jenis absen '{jenis}' tidak dikenal. Pilihan: SKD, S, I (atau kosong)")
         hasil.append({"kode": kode, "nama": nama, "wajib_bukti": bool(b.get("wajib_bukti")),
-                      "aktif": bool(b.get("aktif", True)), "urutan": int(b.get("urutan") or i)})
+                      "aktif": bool(b.get("aktif", True)), "urutan": int(b.get("urutan") or i), "jenis_absen": jenis})
     if not hasil:
         raise GagalValidasi("Minimal harus ada satu alasan")
     if not any(h["aktif"] for h in hasil):

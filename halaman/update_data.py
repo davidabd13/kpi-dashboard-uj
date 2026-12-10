@@ -6,7 +6,7 @@ import streamlit as st
 
 from core import auth, sesi
 from services import data_service as ds
-from services import periode_service, upload_service
+from services import jadwal_service, periode_service, upload_service
 from services.galat import GagalValidasi, TidakBerwenang
 from services.umum import periode_sekarang
 from summary.config import muat_mapping
@@ -32,6 +32,10 @@ with tab_up:
         st.error("Format periode harus YYYY-MM, contoh 2026-10")
         st.stop()
     ada = [p for p in sesi.daftar_periode() if p["id"] == periode]
+    ubah = jadwal_service.perubahan_setelah_upload(sesi.repo(), periode) if ada else None
+    if ubah:
+        st.warning(f"Jadwal shift diubah TL setelah upload terakhir ({ubah[:16].replace('T', ' ')}). "
+                   "Unggah ulang laporan call agar keterlambatan dihitung ulang dengan jadwal terbaru.")
     if ada and ada[0]["status"] == "closing":
         st.warning("Periode ini sudah ditutup; upload ulang tidak diizinkan.")
     elif ada:

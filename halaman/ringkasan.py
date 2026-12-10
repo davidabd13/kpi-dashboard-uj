@@ -2,7 +2,7 @@
 import streamlit as st
 
 from core import auth, sesi
-from ui import tema
+from ui import ingat, tema
 from ui import kesalahan as ui_kesalahan
 from ui.komponen import URUTAN_KATEGORI, fmt, pilih_periode
 from ui.tema import K
@@ -19,9 +19,12 @@ with st.expander("🔎 Filter periode, area & tipe", expanded=True):
         st.info("Belum ada data untuk periode ini.")
         st.stop()
     f1, f2, f3 = st.columns(3)
-    area = f1.multiselect("Area", sorted(df["area"].dropna().unique()))
-    tipe = f2.multiselect("Tipe", sorted(df["tipe"].unique()))
-    tl = f3.multiselect("Team Leader", sorted(df["tl_nama"].unique())) if u["peran"] == "admin" else []
+    with f1:
+        area = ingat.multiselect("Area", sorted(df["area"].dropna().unique()), "area", "ring_area")
+    with f2:
+        tipe = ingat.multiselect("Tipe", sorted(df["tipe"].unique()), "tipe", "ring_tipe")
+    with f3:
+        tl = ingat.multiselect("Team Leader", sorted(df["tl_nama"].unique()), "tl", "ring_tl") if u["peran"] == "admin" else []
 if area:
     df = df[df["area"].isin(area)]
 if tipe:

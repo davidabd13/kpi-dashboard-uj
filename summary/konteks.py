@@ -13,7 +13,6 @@ from .util import teks
 class Konteks:
     id_manpower: str
     tipe: str
-    jam_batas: dt.time | None
     periode: str
     cfg: dict
     absensi: pd.DataFrame
@@ -28,6 +27,8 @@ class Konteks:
     pf_global: set = field(default_factory=set)       # toko mandatory tanpa nama manpower (berlaku untuk semua)
     promo_wajib: dict = field(default_factory=dict)   # ACCOUNT -> [{"promo","produk","awal","akhir"}]
     akun_toko: dict = field(default_factory=dict)     # KODE_TOKO -> ACCOUNT
+    jadwal: dict = field(default_factory=dict)        # tanggal -> shift (pagi/siang/mobile/libur) yang diisi TL
+    ada: dict = field(default_factory=dict)           # file input yang diunggah: price_facing, dokumentasi_sewa, promo_own, expired_date
 
     def akun(self, kode_toko: str) -> str:
         return self.akun_toko.get(kode_toko, "")

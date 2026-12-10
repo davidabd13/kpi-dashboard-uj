@@ -34,7 +34,7 @@ create table if not exists manpower (
   tipe             text not null check (tipe in ('MD MIX','MD MOD','SPG')),
   tl_id            uuid references pengguna(id),
   area             text,
-  jam_batas_masuk  time not null default '09:00',      -- batas terlambat; SPG diatur TL per orang
+  jam_batas_masuk  time not null default '09:00',      -- tidak dipakai lagi; standar jam masuk kini per shift (tabel jadwal_shift)
   aktif            boolean not null default true,
   diubah_at        timestamptz not null default now()
 );

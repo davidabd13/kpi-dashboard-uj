@@ -41,6 +41,14 @@ class _Query:
         self.saring.append(lambda r: r.get(c) in vs)
         return self
 
+    def gte(self, c, v):
+        self.saring.append(lambda r: r.get(c) is not None and r.get(c) >= v)
+        return self
+
+    def lte(self, c, v):
+        self.saring.append(lambda r: r.get(c) is not None and r.get(c) <= v)
+        return self
+
     def order(self, c):
         self.urut = c
         return self
@@ -67,6 +75,8 @@ class _Query:
                 if self.tabel in AUTO_ID and "id" not in r:
                     self.db.urut_id[self.tabel] = self.db.urut_id.get(self.tabel, 0) + 1
                     r["id"] = self.db.urut_id[self.tabel]
+                if self.tabel == "adjustment":                   # default kolom di Postgres
+                    r.setdefault("diajukan_at", "2026-11-19T09:00:00+00:00")
                 data.append(r)
                 baru.append(copy.deepcopy(r))
             return _Hasil(baru)

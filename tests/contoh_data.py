@@ -20,7 +20,7 @@ def data_contoh() -> dict:
         {"id_manpower": "M001", "nama": "Andi", "tipe": "MD MIX", "tl": "TL Jakarta 1", "area": "Jakarta", "aktif": True},
         {"id_manpower": "M002", "nama": "Budi", "tipe": "MD MOD", "tl": "TL Jakarta 2", "area": "Jakarta", "aktif": True},
         {"id_manpower": "M003", "nama": "Citra", "tipe": "SPG", "tl": "TL Outer Island", "area": "Medan",
-         "aktif": True, "jam_batas_masuk": t(10, 0)},
+         "aktif": True},
         {"id_manpower": "M004", "nama": "Dewi", "tipe": "SPG", "tl": "TL Outer Island", "area": "Medan", "aktif": False},
     ])
     absensi = buat_df("absensi", (

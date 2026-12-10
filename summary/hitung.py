@@ -58,7 +58,7 @@ def hitung_periode(data: dict[str, pd.DataFrame], periode: str, cfg: dict) -> Ha
         if df is None or df.empty:
             if wajib:
                 raise ValueError(f"File {jenis} belum diunggah atau kosong")
-            peringatan.append(f"File '{jenis}' tidak diunggah/kosong; komponen terkait dihitung tanpa data ini")
+            peringatan.append(f"File '{jenis}' tidak diunggah/kosong; komponen terkait tidak dinilai dan bobotnya dibagi ke komponen lain")
             return kosong_df(jenis)
         return _normalisasi(df, jenis)
 
@@ -78,6 +78,18 @@ def hitung_periode(data: dict[str, pd.DataFrame], periode: str, cfg: dict) -> Ha
         if (~dalam).any():
             peringatan.append(f"{int((~dalam).sum())} baris '{jenis}' di luar periode {periode} diabaikan")
         d[jenis] = df[dalam].reset_index(drop=True)
+
+    # Jadwal shift (diisi TL): opsional, tidak memicu peringatan bila kosong
+    jadwal_df = _normalisasi(data["jadwal_shift"], "jadwal_shift") if data.get("jadwal_shift") is not None and len(data["jadwal_shift"]) else kosong_df("jadwal_shift")
+    jadwal_df = jadwal_df[jadwal_df["tanggal"].map(lambda t: t is not None and awal <= t <= akhir).astype(bool)]
+    jadwal_df = jadwal_df.assign(shift=jadwal_df["shift"].map(lambda x: teks(x).lower()))
+    jadwal_mp: dict = {}
+    for r in jadwal_df.itertuples(index=False):
+        if r.shift in ("pagi", "siang", "mobile", "libur"):
+            jadwal_mp.setdefault(r.id_manpower, {})[r.tanggal] = r.shift
+
+    # File input yang tidak ada = komponennya TIDAK DINILAI (bukan dihitung 0%)
+    ada = {j: not d[j].empty for j in ("price_facing", "dokumentasi_sewa", "promo_own", "expired_date")}
 
     # SKP aktif pada periode dan punya PIC
     skp = d["list_skp"]
@@ -126,12 +138,13 @@ def hitung_periode(data: dict[str, pd.DataFrame], periode: str, cfg: dict) -> Ha
                 if r.account:
                     akun_toko.setdefault(r.kode_toko, r.account)
         k = Konteks(
-            id_manpower=m.id_manpower, tipe=m.tipe, jam_batas=ke_jam(m.jam_batas_masuk), periode=periode,
+            id_manpower=m.id_manpower, tipe=m.tipe, periode=periode,
             cfg=cfg_mp, absensi=sub("absensi", m.id_manpower), itinerary=sub("itinerary", m.id_manpower),
             visit=sub("realisasi_visit", m.id_manpower), price_facing=sub("price_facing", m.id_manpower),
             dokumentasi=sub("dokumentasi_sewa", m.id_manpower), promo=sub("promo_own", m.id_manpower),
             expired=sub("expired_date", m.id_manpower), skp=sub("list_skp", m.id_manpower),
-            pf_orang=pf_orang.get(m.id_manpower, set()), pf_global=pf_global, promo_wajib=promo_wajib, akun_toko=akun_toko,
+            pf_orang=pf_orang.get(m.id_manpower, set()), pf_global=pf_global, promo_wajib=promo_wajib, akun_toko=akun_toko, ada=ada,
+            jadwal=jadwal_mp.get(m.id_manpower, {}),
         )
         tdk = k.pf_orang - {teks(x) for x in k.itinerary["kode_toko"]}
         if tdk:

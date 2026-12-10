@@ -18,6 +18,7 @@ def login(username: str, password: str) -> dict | None:
 def keluar() -> None:
     st.session_state.pop("pengguna", None)
     st.session_state.pop("preview", None)
+    st.session_state.pop("_filter_ingat", None)
 
 
 def wajib_peran(*peran: str) -> dict:

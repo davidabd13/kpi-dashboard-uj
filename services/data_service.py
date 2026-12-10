@@ -102,15 +102,6 @@ def monitoring_adjustment(repo, periode: str, user: dict) -> pd.DataFrame:
     return df
 
 
-def spg_tim(repo, user: dict) -> pd.DataFrame:
-    """Daftar SPG dalam tim TL beserta batas jam masuknya (dari master manpower)."""
-    _cek_peran(user)
-    eq = {"tipe": "SPG", "aktif": True}
-    if user["peran"] == "tl":
-        eq["tl_id"] = user["id"]
-    return pd.DataFrame(repo.semua("manpower", kolom="id_manpower,nama,area,jam_batas_masuk,tl_id", eq=eq))
-
-
 def detail_scope(repo, periode: str, user: dict) -> pd.DataFrame:
     """Semua temuan periode untuk manpower yang boleh dilihat pengguna (TL hanya timnya)."""
     tim = manpower_tim(repo, periode, user)

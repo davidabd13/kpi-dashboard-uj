@@ -5,7 +5,7 @@ import openpyxl
 
 from core.db import Repo
 from services import adjustment_service as adj
-from services import alasan_service, analisis_service as an, tim_service, upload_service
+from services import alasan_service, analisis_service as an, jadwal_service, upload_service
 from services import data_service as ds
 from services.galat import GagalValidasi, TidakBerwenang
 from summary.config import muat_default, muat_mapping
@@ -22,10 +22,11 @@ TL2 = {"id": "tl2", "nama": "Budi Santoso", "peran": "tl"}
 TL3 = {"id": "tl3", "nama": "TL Outer Island", "peran": "tl"}
 
 
-def jalankan(rows, extra=None, cfg=None, master_jam=None):
+def jalankan(rows, extra=None, cfg=None, jadwal=None):
     turunan, _ = turunkan(lap(rows), ALIAS)
-    if master_jam:
-        turunan["master_manpower"]["jam_batas_masuk"] = [master_jam] * len(turunan["master_manpower"])
+    if jadwal:                                              # {(nama, tanggal): shift}
+        extra = {**(extra or {}), "jadwal_shift": buat_df("jadwal_shift", [
+            {"id_manpower": n, "tanggal": tg, "shift": sh} for (n, tg), sh in jadwal.items()])}
     return hitung_periode({**turunan, **(extra or {})}, P, cfg or muat_default())
 
 
@@ -65,14 +66,6 @@ class TestJamMasuk(unittest.TestCase):
         self.assertEqual((a.jumlah_seharusnya, a.jumlah_salah), (3, 0))          # tidak mengurangi skor
         self.assertTrue(any("jam normal" in w for w in h.peringatan))
 
-    def test_spg_shift_siang_memakai_batas_yang_diatur_tl(self):
-        rows = [{"tanggal": d(2), "nama": "Sari", "jabatan": "SPG", "toko": "T1", "actual_call": 1, "check_in": t(13, 55)},
-                {"tanggal": d(3), "nama": "Sari", "jabatan": "SPG", "toko": "T1", "actual_call": 1, "check_in": t(14, 5)}]
-        h = jalankan(rows, master_jam=t(14, 0))
-        a = baris(h, "SARI", "absensi", "keterlambatan")
-        self.assertEqual(a.jumlah_salah, 1)                                      # hanya 14:05 yang terlambat
-        self.assertFalse((h.detail.jenis_temuan == "jam_masuk_janggal").any())
-
 
 class Lingkungan(unittest.TestCase):
     def setUp(self):
@@ -88,8 +81,6 @@ class Lingkungan(unittest.TestCase):
         self.k.tabel("kategori_alasan").extend([
             {"kode": "sakit_izin_dokumen", "nama": "Sakit/izin berdokumen", "wajib_bukti": True, "aktif": True, "urutan": 1},
             {"kode": "lainnya", "nama": "Lainnya", "wajib_bukti": False, "aktif": True, "urutan": 2}])
-        self.k.tabel("manpower").append({"id_manpower": "M003", "nama": "M003", "tipe": "SPG", "tl_id": "tl3",
-                                         "jam_batas_masuk": "10:00:00", "aktif": True})
         hasil, tl_map = upload_service.hitung_pratinjau(self.repo, self.cfg, file_unggahan(), PERIODE, alias_cfg=ALIAS_TES)
         upload_service.simpan(self.repo, self.cfg, ADMIN, PERIODE, hasil, tl_map, [])
 
@@ -128,11 +119,11 @@ class TestIsolasiTL(Lingkungan):
         with self.assertRaises(TidakBerwenang):
             adj.batalkan(self.repo, self.cfg, TL1, id2, "iseng")
         with self.assertRaises(TidakBerwenang):
-            tim_service.ubah_jam_batas(self.repo, TL1, "M003", "14:00")          # SPG milik TL3
-        tim_service.ubah_jam_batas(self.repo, TL3, "M003", "14:00")
-        self.assertEqual(self.k.tabel("manpower")[0]["jam_batas_masuk"], "14:00:00")
-        self.assertEqual(len(ds.spg_tim(self.repo, TL1)), 0)
-        self.assertEqual(set(ds.spg_tim(self.repo, TL3)["id_manpower"]), {"M003"})
+            jadwal_service.simpan(self.repo, TL1, [{"id_manpower": "M003", "tanggal": "2026-10-05", "shift": "siang"}])   # SPG milik TL3
+        jadwal_service.simpan(self.repo, TL3, [{"id_manpower": "M003", "tanggal": "2026-10-05", "shift": "siang"}])
+        self.assertEqual(self.k.tabel("jadwal_shift")[0]["shift"], "siang")
+        self.assertEqual(len(jadwal_service.daftar_manpower(self.repo, TL1)), 0)
+        self.assertEqual(set(jadwal_service.daftar_manpower(self.repo, TL3)["id_manpower"]), {"M003"})
 
     def test_peran_tidak_dikenal_ditolak(self):
         manpower = {"id": "x", "nama": "X", "peran": "manpower"}
@@ -225,3 +216,24 @@ class TestTemplatePromo(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestFileInputTidakAda(unittest.TestCase):
+    ROWS = [{"tanggal": d(2), "nama": "Ani", "toko": "INDOMARET X", "actual_call": 1, "check_in": t(8, 0)}]
+
+    def test_komponen_tanpa_file_tidak_dinilai_bukan_nol(self):
+        h = jalankan(self.ROWS)
+        for komp, sub in (("expired", "total"), ("promo", "total"), ("dokumentasi", "total"),
+                          ("price_facing", "kelengkapan"), ("price_facing", "akurasi")):
+            self.assertFalse(baris(h, "ANI", komp, sub).berlaku, komp)
+        self.assertFalse(h.detail.jenis_temuan.isin(["expired_belum_input", "promo_belum_input"]).any())   # tanpa temuan palsu
+        self.assertAlmostEqual(h.skor_periode.iloc[0].skor_sistem, 100.0, places=1)    # hanya absensi yang dinilai, dan sempurna
+        self.assertTrue(any("tidak dinilai" in w for w in h.peringatan))
+
+    def test_file_ada_tetapi_manpower_tidak_mengerjakan_tetap_nol(self):
+        expired = buat_df("expired_date", [{"id_manpower": "Budi", "tanggal": d(2), "kode_toko": "T9"}])
+        h = jalankan(self.ROWS, {"expired_date": expired})
+        e = baris(h, "ANI", "expired")
+        self.assertTrue(e.berlaku)
+        self.assertEqual((e.jumlah_seharusnya, e.jumlah_terinput), (1, 0))
+        self.assertLess(h.skor_periode.iloc[0].skor_sistem, 100)

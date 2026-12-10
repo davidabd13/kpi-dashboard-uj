@@ -4,3 +4,4 @@ pyyaml>=6.0
 # Aplikasi Streamlit dan koneksi database:
 streamlit>=1.46   # perlu >=1.46 untuk menu navigasi di atas
 supabase>=2.9
+python-pptx>=1.0

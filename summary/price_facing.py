@@ -7,6 +7,9 @@ from .util import ke_angka, teks
 
 
 def hitung(k: Konteks) -> tuple[list[dict], list[dict]]:
+    if not k.ada.get("price_facing", True):                # file hasil price & facing tidak diunggah -> tidak dinilai
+        return [rumus.hitung_baris("price_facing", "kelengkapan", 0, 0, 0, k.cfg, False),
+                rumus.hitung_baris("price_facing", "akurasi", 0, 0, 0, k.cfg, False)], []
     # Referensi per SPG-MD: dasar "referensi" = semua toko milik manpower; selain itu dibatasi ke toko yang
     # direncanakan/dikunjungi. Referensi tanpa nama (global) selalu dibatasi ke toko yang dikunjungi/direncanakan.
     basis = k.cfg.get("dasar_penyebut", {}).get("price_facing", "visit")
