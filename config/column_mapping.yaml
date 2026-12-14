@@ -59,7 +59,6 @@ expired_date:
 list_skp:
   id_skp:          {header: ["ID SKP", "SKP"], wajib: true, isi: true}
   kode_toko:       {header: ["Nama Toko", "Toko", "Kode Toko", "Store Code"], wajib: true, isi: true, huruf: besar}
-  nama_toko:       {header: ["Nama Toko"]}
   account:         {header: ["Account", "Akun"], huruf: besar}
   area:            {header: ["Area"]}
   id_manpower:     {header: ["Nama SPG-MD", "SPG-MD", "Nama SPG MD", "ID Manpower", "ID MP", "Nama"], wajib: true, huruf: besar}

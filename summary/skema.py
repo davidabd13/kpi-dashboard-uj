@@ -17,7 +17,7 @@ KOLOM: dict[str, list[str]] = {
                          "id_skp", "ada_foto", "link_foto"],
     "promo_own": ["tanggal", "id_manpower", "kode_toko", "account", "promo", "produk", "status_input"],
     "expired_date": ["id_manpower", "tanggal", "kode_toko", "sku", "tanggal_expired", "qty"],
-    "list_skp": ["id_skp", "kode_toko", "nama_toko", "account", "area", "id_manpower", "jenis_display",
+    "list_skp": ["id_skp", "kode_toko", "account", "area", "id_manpower", "jenis_display",
                  "jumlah_titik", "tanggal_mulai", "tanggal_selesai", "min_dokumentasi", "status"],
     "jadwal_shift": ["id_manpower", "tanggal", "shift"],
     "ref_pf_mandatory": ["id_manpower", "jabatan", "area", "id_outlet", "kode_toko"],

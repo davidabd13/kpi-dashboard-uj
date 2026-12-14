@@ -74,6 +74,17 @@ class TestValidator(unittest.TestCase):
             self.assertFalse([e for e in h.errors if "Kolom wajib tidak ditemukan" in e], (jenis, h.errors))
             self.assertEqual(list(h.df.columns), KOLOM[jenis])
 
+    def test_judul_kolom_template_tidak_ganda(self):
+        import openpyxl
+        for jenis in JENIS_UPLOAD:
+            judul = [c.value for c in openpyxl.load_workbook(io.BytesIO(template_xlsx(jenis, self.m)))["Data"][1]]
+            self.assertEqual(len(judul), len(set(judul)), (jenis, judul))
+
+    def test_template_skp_lama_dengan_dua_nama_toko_tetap_terbaca(self):
+        csv = b"ID SKP,Nama Toko,Nama Toko,Nama SPG-MD\nSKP1,Alfamart A,Alfamart A,Ani\n"
+        h = baca_dan_validasi(io.BytesIO(csv), "list_skp", self.m, nama_file="skp.csv")
+        self.assertEqual((h.errors, h.df["kode_toko"].tolist()), ([], ["ALFAMART A"]))
+
     def test_header_template_mengikuti_file_asli(self):
         def header(jenis):
             return list(baca_dan_validasi(io.BytesIO(template_xlsx(jenis, self.m)), jenis, self.m, "x.xlsx").df.columns)
