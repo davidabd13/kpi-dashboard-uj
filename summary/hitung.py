@@ -159,7 +159,7 @@ def hitung_periode(data: dict[str, pd.DataFrame], periode: str, cfg: dict) -> Ha
             b.update({"periode_id": periode, "id_manpower": m.id_manpower})
         baris_semua += baris
         skor_rows.append({"periode_id": periode, "id_manpower": m.id_manpower, "nama": m.nama, "tipe": m.tipe,
-                          "tl": m.tl, "area": m.area, "skor_sistem": round(total, 2), "skor_akhir": round(total, 2),
+                          "tl": m.tl, "tim": teks(m.tim) or teks(m.tl), "area": m.area, "skor_sistem": round(total, 2), "skor_akhir": round(total, 2),
                           "kategori": scoring.kategori(total, cfg_mp)})
 
     if peringatan_pf:
@@ -176,5 +176,5 @@ def hitung_periode(data: dict[str, pd.DataFrame], periode: str, cfg: dict) -> Ha
         ringkasan[c] = ringkasan[c].round(4)
     kolom_detail = ["periode_id", "id_manpower", "komponen", "kode_toko", "account", "tanggal", "jenis_temuan", "keterangan"]
     detail_df = pd.DataFrame(detail_semua, columns=kolom_detail[1:]).assign(periode_id=periode)[kolom_detail]
-    mp_df = master.assign(periode_id=periode)[["periode_id", "id_manpower", "nama", "tipe", "tl", "area", "jam_batas_masuk"]]
+    mp_df = master.assign(periode_id=periode)[["periode_id", "id_manpower", "nama", "tipe", "tl", "tim", "area", "jam_batas_masuk"]]
     return HasilPeriode(ringkasan, pd.DataFrame(skor_rows), detail_df, mp_df, peringatan)

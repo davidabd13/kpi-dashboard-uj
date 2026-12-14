@@ -3,15 +3,16 @@ import pandas as pd
 import streamlit as st
 
 from core import auth, sesi
-from services import alasan_service, konfigurasi
+from services import alasan_service, konfigurasi, pengguna_service
 from services.galat import GagalValidasi, TidakBerwenang
+from summary.laporan import DAFTAR_TIM
 from ui import tema
 from ui.tema import K
 
 u = auth.wajib_peran("admin")
 tema.header("Pengaturan", "Bobot, aturan skor, kategori, dan pengguna", "⚙️")
 cfg = sesi.cfg()
-tab_bobot, tab_aturan, tab_shift, tab_kat, tab_alasan, tab_user = st.tabs(["⚖️ Bobot", "📏 Aturan skor", "🕘 Standar shift", "🏷️ Kategori skor", "📝 Alasan adjustment", "👤 Pengguna"])
+tab_bobot, tab_aturan, tab_shift, tab_tim, tab_kat, tab_alasan, tab_user = st.tabs(["⚖️ Bobot", "📏 Aturan skor", "🕘 Standar shift", "🗺️ Tim & Area", "🏷️ Kategori skor", "📝 Alasan adjustment", "👤 Pengguna"])
 
 LABEL_BOBOT = {"absensi_keterlambatan": "Absensi: Keterlambatan", "absensi_izin": "Absensi: Izin/ketidakhadiran",
                "price_facing_kelengkapan": "Price & Facing: Kelengkapan", "price_facing_akurasi": "Price & Facing: Akurasi",
@@ -72,6 +73,34 @@ with tab_shift:
             sesi.muat_ulang()
             st.success("Standar shift disimpan. Berlaku pada perhitungan berikutnya (unggah ulang laporan call).")
 
+with tab_tim:
+    st.caption("Tim diambil dari kolom Regional laporan call (Jakarta 1, Jakarta 2, Outer Island East/West). Bila ada area yang timnya berbeda "
+               "dari Regional, atau Outer Island perlu dipisah East/West, atur pemetaan Area ke Tim di sini. Pemetaan menimpa Regional dan "
+               "berlaku pada upload laporan call berikutnya. Outer Island East dan West tetap dipegang satu TL.")
+    mp_df = pd.DataFrame(sesi.repo().semua("manpower", kolom="id_manpower,area,tim", eq={"aktif": True}))
+    if mp_df.empty:
+        st.info("Belum ada data manpower. Unggah laporan call terlebih dahulu.")
+    else:
+        peta = dict(cfg.get("peta_area") or {})
+        mp_df["area"] = mp_df["area"].fillna("(tanpa area)")
+        mp_df["tim"] = mp_df["tim"].fillna("-")
+        per_tim = mp_df.groupby("tim").size().reset_index(name="orang").rename(columns={"tim": "Tim", "orang": "Jumlah manpower"})
+        with tema.panel("Jumlah manpower per tim (data terakhir)", "👥"):
+            tema.tabel(per_tim, [K("Tim", "Tim", "pill"), K("Jumlah manpower", "Jumlah manpower", "angka")], tinggi=220)
+        area_df = mp_df.groupby("area").agg(orang=("id_manpower", "size"), tim_saat_ini=("tim", lambda x: ", ".join(sorted(set(x))))).reset_index()
+        area_df["pemetaan"] = area_df["area"].map(lambda a: peta.get(a, ""))
+        opsi = ["", *DAFTAR_TIM]
+        opsi += sorted({t for t in list(peta.values()) + list(mp_df["tim"]) if t and t != "-" and t not in opsi})
+        edit_tim = st.data_editor(area_df, hide_index=True, use_container_width=True, disabled=["area", "orang", "tim_saat_ini"], key="editor_peta_area",
+                                  column_config={"area": "Area", "orang": "Orang", "tim_saat_ini": "Tim saat ini",
+                                                 "pemetaan": st.column_config.SelectboxColumn("Pemetaan Area ke Tim", options=opsi,
+                                                                                            help="Kosong = ikuti kolom Regional")})
+        if st.button("Simpan pemetaan", type="primary"):
+            nilai = {r.area: r.pemetaan for r in edit_tim.itertuples() if r.pemetaan}
+            konfigurasi.simpan_pengaturan(sesi.repo(), u, "peta_area", "semua", nilai)
+            sesi.muat_ulang()
+            st.success(f"{len(nilai)} area dipetakan. Berlaku setelah laporan call diunggah ulang.")
+
 with tab_kat:
     df = pd.DataFrame(cfg["kategori_skor"])
     edit = st.data_editor(df, num_rows="dynamic", hide_index=True, use_container_width=True,
@@ -113,8 +142,7 @@ with tab_alasan:
             st.success(f"{n} alasan disimpan.")
 
 with tab_user:
-    kolom = "id,username,nama,peran,wilayah,aktif,wajib_ganti_password,login_terakhir"
-    pengguna = pd.DataFrame(sesi.repo().semua("pengguna", kolom=kolom, urut="username"))
+    pengguna = pd.DataFrame(pengguna_service.daftar_pengguna(sesi.repo(), u))
     tema.tabel(pengguna, [K("username", "Nama pengguna", "pill"), K("nama", "Nama"), K("peran", "Peran"), K("wilayah", "Wilayah"),
                           K("aktif", "Aktif", "bool"), K("wajib_ganti_password", "Wajib ganti password", "bool"),
                           K("login_terakhir", "Login terakhir", "tgl")], tinggi=300)
@@ -124,22 +152,23 @@ with tab_user:
         pilih = st.selectbox("Pengguna", pengguna["id"].tolist(),
                              format_func=lambda i: pengguna[pengguna["id"] == i].iloc[0]["username"])
         if st.button("Reset ke password awal"):
-            sesi.repo().rpc("reset_password_awal", {"p_user": pilih})
-            st.success("Password direset ke 123456; pengguna wajib menggantinya saat login.")
+            try:
+                pengguna_service.reset_password(sesi.repo(), u, pilih)
+            except (GagalValidasi, TidakBerwenang) as e:
+                st.error(str(e))
+            else:
+                st.success("Password direset ke 123456; pengguna wajib menggantinya saat login.")
     with c2:
         st.markdown("**Tambah pengguna**")
         with st.form("form_user", clear_on_submit=True):
             un = st.text_input("Nama pengguna (untuk login)")
             nm = st.text_input("Nama lengkap")
-            pr = st.selectbox("Peran", ["tl", "admin"])
+            pr = st.selectbox("Peran", pengguna_service.PERAN)
             wl = st.text_input("Wilayah (untuk TL)")
             if st.form_submit_button("Tambah"):
-                if not un.strip() or not nm.strip():
-                    st.error("Nama pengguna dan nama lengkap wajib diisi")
+                try:
+                    pengguna_service.tambah_pengguna(sesi.repo(), u, un, nm, pr, wl)
+                except (GagalValidasi, TidakBerwenang) as e:
+                    st.error(str(e))
                 else:
-                    try:
-                        sesi.repo().rpc("buat_pengguna", {"p_username": un, "p_nama": nm, "p_peran": pr, "p_wilayah": wl})
-                    except Exception as e:  # noqa: BLE001
-                        st.error(f"Gagal menambah pengguna: {e}")
-                    else:
-                        st.success("Pengguna ditambahkan dengan password awal 123456 (wajib ganti saat login pertama).")
+                    st.success("Pengguna ditambahkan dengan password awal 123456 (wajib ganti saat login pertama).")

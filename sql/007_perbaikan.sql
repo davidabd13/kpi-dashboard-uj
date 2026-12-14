@@ -1,10 +1,20 @@
 -- =====================================================================
 -- 007_perbaikan.sql : Perbaikan bug (WAJIB dijalankan di database yang sudah berjalan)
--- Jalankan SETELAH 001-006. Aman dijalankan berulang.
+-- Jalankan SETELAH 001-006. Aman dijalankan berulang SELAMA 009 belum dijalankan; sesudah 009 file ini
+-- menolak berjalan, karena simpan_periode versi 007 tidak menyimpan kolom tim.
 --   1. Login: hitungan gagal_login di-reset saat masa kunci habis
 --   2. View monitoring dijalankan dengan hak pemanggil (security_invoker)
 --   3. simpan_periode(): simpan hasil upload dalam SATU transaksi (semua atau tidak sama sekali)
 -- =====================================================================
+begin;
+
+do $$
+begin
+  if exists (select 1 from information_schema.columns
+              where table_schema = 'public' and table_name = 'manpower' and column_name = 'tim') then
+    raise exception '009_tim_area.sql sudah dijalankan; 007 tidak perlu dan tidak boleh dijalankan lagi';
+  end if;
+end $$;
 
 -- ---------------------------------------------------------------------
 -- 1. LOGIN: setelah masa kunci 15 menit habis, hitungan salah mulai dari nol
@@ -128,6 +138,8 @@ revoke execute on function simpan_periode(text, date, jsonb, jsonb, jsonb, jsonb
   from public, anon, authenticated;
 grant  execute on function simpan_periode(text, date, jsonb, jsonb, jsonb, jsonb)
   to service_role;
+
+commit;
 
 -- Cek (harus mengembalikan 1 baris, kolom ada_fungsi = true):
 -- select exists(select 1 from pg_proc where proname = 'simpan_periode') as ada_fungsi;

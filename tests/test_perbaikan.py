@@ -79,13 +79,13 @@ class TestSimpanAtomik(unittest.TestCase):
         for t, isi in sebelum.items():
             self.assertEqual(k.tabel(t), isi)
 
-    def test_fungsi_belum_dipasang_memberi_petunjuk_007(self):
+    def test_fungsi_belum_dipasang_memberi_petunjuk_sql(self):
         k, repo, cfg = _siapkan()
         hasil, tl_map = _pratinjau(repo, cfg)
         k.gagal_rpc["simpan_periode"] = "Could not find the function public.simpan_periode (PGRST202)"
         with self.assertRaises(GagalValidasi) as cm:
             upload_service.simpan(repo, cfg, ADMIN, PERIODE, hasil, tl_map, [])
-        self.assertIn("007_perbaikan.sql", str(cm.exception))
+        self.assertIn("009_tim_area.sql", str(cm.exception))
 
     def test_periode_closing_ditolak(self):
         k, repo, cfg = _siapkan()

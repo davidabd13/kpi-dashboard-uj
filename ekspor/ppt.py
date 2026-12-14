@@ -2,7 +2,9 @@
 
 Template dipertahankan apa adanya (desain, dekorasi, font). Yang diisi: tanggal cover, judul, tabel Kuota Manpower,
 Absensi, dan Target Call. Slide Activity Own & Comp dan Key Issue dibiarkan sebagai slide pembatas kosong.
-Tabel di template punya jumlah baris tetap; bila data lebih banyak, slide disalin otomatis (halaman lanjutan).
+Tabel di template punya jumlah baris tetap. Bila data melebihi kapasitas template, tinggi baris dan ukuran huruf
+mengecil otomatis (tetap SATU slide per bagian); tabel yang di bawah kapasitas template tidak diubah. Slide lanjutan
+hanya cadangan untuk jumlah yang ekstrem (huruf akan di bawah 9 pt).
 """
 from __future__ import annotations
 
@@ -14,10 +16,14 @@ from pathlib import Path
 
 from pptx import Presentation
 from pptx.opc.constants import RELATIONSHIP_TYPE as RT  # noqa: F401  (dipakai untuk menyalin relasi)
+from pptx.enum.text import MSO_ANCHOR
 from pptx.oxml.ns import qn
+from pptx.util import Emu, Pt
 
 BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"]
 INCI = 914400
+BAWAH = int(10.9 * INCI)          # batas bawah area tabel pada slide 11,25 inci
+HURUF_MIN = 9.0
 
 
 def tanggal_id(d: dt.date) -> str:
@@ -144,24 +150,122 @@ def _ganti_run(shape, indeks: int, teks: str) -> None:
     runs[indeks].text = teks
 
 
+# ---------------------------------------------------------------- geometri & penyesuaian ukuran
+def _param_tabel(shape) -> tuple[float, int]:
+    """(ukuran huruf template, tinggi baris efektif template dalam EMU)."""
+    r1 = shape.table.rows[1]
+    ukuran = next((r.font.size.pt for c in r1.cells for r in c.text_frame.paragraphs[0].runs if r.font.size), None)
+    font0 = ukuran or 16.0
+    return font0, max(int(r1.height), int(font0 * 1.2 / 72 * INCI))
+
+
+def _geom(slide, label_teks: str | None, tabel=None) -> dict:
+    lb = _cari_teks(slide, label_teks) if label_teks else None
+    tb = tabel if tabel is not None else _tabel_di_bawah(slide, lb)
+    font0, h0 = _param_tabel(tb)
+    return {"label_top": lb.top if lb is not None else None, "tbl_top": tb.top, "tbl_h": tb.height,
+            "cap": len(tb.table.rows) - 1, "font0": font0, "h0": h0}
+
+
+def _blok(slide, label_teks: str):
+    lb = _cari_teks(slide, label_teks)
+    return lb, (_tabel_di_bawah(slide, lb) if lb is not None else None)
+
+
+def _atur_baris(shape, h: int, g: dict, baris_per_huruf: float = 1.5) -> None:
+    """Semua baris setinggi h (EMU); huruf mengecil sebanding agar baris tidak membengkak."""
+    font = min(g["font0"], h / INCI * 72 / baris_per_huruf)
+    skala = font / g["font0"]
+    tbl = shape.table
+    for baris in tbl.rows:
+        baris.height = Emu(int(h))
+        for sel in baris.cells:
+            if skala < 1:
+                sel.margin_top = sel.margin_bottom = Emu(0)
+                sel.vertical_anchor = MSO_ANCHOR.MIDDLE
+            for p in sel.text_frame.paragraphs:
+                for r in p.runs:
+                    if skala < 1:
+                        r.font.size = Pt(round((r.font.size.pt if r.font.size else g["font0"]) * skala, 1))
+    shape.height = Emu(int(h) * len(tbl.rows))
+
+
+def _tata_kuota(s, jumlah: list[int], G: list[dict]) -> None:
+    n_spg, n_mod, n_mix = jumlah
+    if n_spg <= G[0]["cap"] and n_mod <= G[1]["cap"] and n_mix <= G[2]["cap"]:
+        return                                              # muat di template: tampilan persis template
+    kiri = [(b, n, g) for b, n, g in ((_blok(s, "Manpower SPG"), n_spg, G[0]), (_blok(s, "Manpower MD MOD"), n_mod, G[1])) if b[1] is not None]
+    if kiri:
+        label_h = G[1]["tbl_top"] - G[1]["label_top"]
+        jeda = max(G[1]["label_top"] - (G[0]["tbl_top"] + G[0]["tbl_h"]), int(0.04 * INCI))
+        sisa = BAWAH - G[0]["tbl_top"] - (len(kiri) - 1) * (label_h + jeda)
+        h = min(min(g["h0"] for _, _, g in kiri), sisa // sum(n + 1 for _, n, _ in kiri))
+        y = G[0]["tbl_top"]
+        for i, ((lb, tb), n, g) in enumerate(kiri):
+            if i == 0:
+                lb.top, tb.top = G[0]["label_top"], G[0]["tbl_top"]
+            else:
+                lb.top = y + jeda
+                tb.top = lb.top + label_h
+            _atur_baris(tb, h, g)
+            y = tb.top + tb.height
+    lb, tb = _blok(s, "Manpower MD MIX")
+    if tb is not None and n_mix > G[2]["cap"]:
+        foot = next((sh for sh in s.shapes if sh.has_text_frame and "Vaccant" in sh.text_frame.text), None)
+        batas = (foot.top - int(0.25 * INCI)) if foot is not None else BAWAH
+        _atur_baris(tb, min(G[2]["h0"], (batas - tb.top) // (n_mix + 1)), G[2])
+
+
+def _tata_call(s, jumlah: list[int], G: list[dict]) -> None:
+    n_spg, n_mod, n_mix = jumlah
+    if n_spg <= G[0]["cap"] and n_mod <= G[1]["cap"] and n_mix <= G[2]["cap"]:
+        return
+    atas = [(b, n, g) for b, n, g in ((_blok(s, "Target Call SPG"), n_spg, G[0]), (_blok(s, "Target Call MD MOD"), n_mod, G[1])) if b[1] is not None]
+    lb_mix, tb_mix = _blok(s, "Target Call MD MIX")
+    label_h = G[2]["tbl_top"] - G[2]["label_top"]
+    jeda = max(G[2]["label_top"] - max(G[0]["tbl_top"] + G[0]["tbl_h"], G[1]["tbl_top"] + G[1]["tbl_h"]), int(0.04 * INCI))
+    baris_atas = (max(n for _, n, _ in atas) + 1) if atas else 0
+    baris_mix = (n_mix + 1) if tb_mix is not None else 0
+    y_atas = G[0]["tbl_top"]
+    sisa = BAWAH - y_atas - ((jeda + label_h) if atas and baris_mix else 0)
+    h = min(G[0]["h0"], sisa // max(baris_atas + baris_mix, 1))
+    for (lb, tb), n, g in atas:
+        tb.top = y_atas
+        _atur_baris(tb, h, g)
+    if tb_mix is not None:
+        if atas:
+            lb_mix.top = y_atas + baris_atas * h + jeda
+            tb_mix.top = lb_mix.top + label_h
+        _atur_baris(tb_mix, h, G[2])
+
+
+def _tata_absen(s, jumlah: list[int], G: list[dict]) -> None:
+    n = jumlah[0]
+    if n <= G[0]["cap"]:
+        return
+    tb = next((sh for sh in s.shapes if sh.has_table and sh.table.cell(0, 0).text.strip().upper().startswith("NAMA")), None)
+    if tb is not None:
+        _atur_baris(tb, min(G[0]["h0"], (BAWAH - tb.top) // (n + 1)), G[0], baris_per_huruf=2.4)   # kolom Reason bisa 2 baris
+
+
 # ---------------------------------------------------------------- paginasi
-def _halaman(prs, asli, blok: list[dict], hanya_awal: list, judul=None, nomor: bool = True) -> list:
-    """blok: [{'label': teks label atau None, 'tabel': shape tabel (untuk slide tanpa label), 'baris': [[...]]}].
-    Mengembalikan daftar slide (asli + lanjutan). Tabel tanpa baris dihapus bersama labelnya."""
-    kap = []
-    for b in blok:
-        label = _cari_teks(asli, b["label"]) if b.get("label") else None
-        tabel = _tabel_di_bawah(asli, label) if label is not None else b["tabel"](asli)
-        kap.append(len(tabel.table.rows) - 1)
+def _halaman(prs, asli, blok: list[dict], hanya_awal: list, judul=None, nomor: bool = True, tata=None) -> list:
+    """blok: [{'label': teks label atau None, 'tabel': fungsi pencari tabel (bila tanpa label), 'baris': [[...]], 'kap': kapasitas keras}].
+    Satu halaman bila baris <= kapasitas keras (tabel menyesuaikan lewat `tata`); lebih dari itu dipecah ke slide lanjutan.
+    Tabel tanpa baris dihapus bersama labelnya."""
+    G = [_geom(asli, b["label"]) if b.get("label") else _geom(asli, None, b["tabel"](asli)) for b in blok]
+    kap = [b["kap"] for b in blok]
     n_hal = max([math.ceil(len(b["baris"]) / k) for b, k in zip(blok, kap)] + [1])
     slides = [asli] + [None] * (n_hal - 1)
     for i in range(1, n_hal):                                 # salin dari template murni sebelum diisi
         slides[i] = _klon(prs, slides[i - 1])
     for i, s in enumerate(slides):
+        jumlah = []
         for b, k in zip(blok, kap):
             label = _cari_teks(s, b["label"]) if b.get("label") else None
             tabel = _tabel_di_bawah(s, label) if label is not None else b["tabel"](s)
             potong = b["baris"][i * k:(i + 1) * k]
+            jumlah.append(len(potong))
             if not potong:
                 if label is not None:
                     _hapus(label)
@@ -175,6 +279,8 @@ def _halaman(prs, asli, blok: list[dict], hanya_awal: list, judul=None, nomor: b
                 sh = cari(s)
                 if sh is not None:
                     _hapus(sh)
+        if tata:
+            tata(s, jumlah, G)
         if judul and i > 0:                                   # halaman lanjutan: judul diganti (lebih pendek dari template)
             cari, atur = judul
             t = cari(s)
@@ -202,10 +308,10 @@ def buat_ppt(data: dict, template: str | Path) -> bytes:
         _lebarkan(judul_asli, 0.17, 9)
     cari_call = lambda s: next((sh for sh in s.shapes if sh.has_text_frame and "–" in _teks(sh) and _teks(sh).startswith("Target Call")), None)  # noqa: E731
     _halaman(prs, s_call, [
-        {"label": "Target Call SPG", "baris": data["target_call"]["SPG"]},
-        {"label": "Target Call MD MOD", "baris": data["target_call"]["MD MOD"]},
-        {"label": "Target Call MD MIX", "baris": data["target_call"]["MD MIX"]},
-    ], hanya_awal=[], judul=(cari_call, lambda t, i, n: _ganti_run(t, 0, f"Target Call (lanjutan {i}/{n})")))
+        {"label": "Target Call SPG", "baris": data["target_call"]["SPG"], "kap": 24},
+        {"label": "Target Call MD MOD", "baris": data["target_call"]["MD MOD"], "kap": 24},
+        {"label": "Target Call MD MIX", "baris": data["target_call"]["MD MIX"], "kap": 14},
+    ], hanya_awal=[], tata=_tata_call, judul=(cari_call, lambda t, i, n: _ganti_run(t, 0, f"Target Call (lanjutan {i}/{n})")))
 
     # --- Absensi
     judul_abs = next((sh for sh in s_abs.shapes if sh.has_text_frame and _teks(sh).startswith("Issue")), None)
@@ -220,7 +326,7 @@ def buat_ppt(data: dict, template: str | Path) -> bytes:
         for baris, nilai in enumerate((a["total_team"], a["issue_orang"], a["total_hari"])):
             _isi_sel(ring.table, baris, 1, str(nilai))
     baris_abs = a["rows"] or [["Tidak ada issue absensi", "", "", "", "", ""]]
-    _halaman(prs, s_abs, [{"tabel": utama, "baris": baris_abs}], hanya_awal=[ringkas], nomor=False,
+    _halaman(prs, s_abs, [{"tabel": utama, "baris": baris_abs, "kap": 28}], hanya_awal=[ringkas], nomor=False, tata=_tata_absen,
              judul=(lambda s: next((sh for sh in s.shapes if sh.has_text_frame and _teks(sh).startswith("Issue")), None),
                     lambda t, i, n: _ganti_run(t, 2, f" (lanjutan {i}/{n})")))
 
@@ -236,10 +342,10 @@ def buat_ppt(data: dict, template: str | Path) -> bytes:
         _ganti_run(foot, 4, " : 0")
         _ganti_run(foot, 5, f"Total Team : {n}")
     _halaman(prs, s_kuota, [
-        {"label": "Manpower SPG", "baris": data["kuota"]["SPG"], "nomor": True},
-        {"label": "Manpower MD MOD", "baris": data["kuota"]["MD MOD"], "nomor": True},
-        {"label": "Manpower MD MIX", "baris": data["kuota"]["MD MIX"], "nomor": True},
-    ], hanya_awal=[lambda s: next((sh for sh in s.shapes if sh.has_text_frame and "Vaccant" in sh.text_frame.text), None)],
+        {"label": "Manpower SPG", "baris": data["kuota"]["SPG"], "nomor": True, "kap": 26},
+        {"label": "Manpower MD MOD", "baris": data["kuota"]["MD MOD"], "nomor": True, "kap": 26},
+        {"label": "Manpower MD MIX", "baris": data["kuota"]["MD MIX"], "nomor": True, "kap": 22},
+    ], tata=_tata_kuota, hanya_awal=[lambda s: next((sh for sh in s.shapes if sh.has_text_frame and "Vaccant" in sh.text_frame.text), None)],
         judul=(lambda s: _cari_teks(s, "KUOTA MANPOWER"), lambda t, i, n: _ganti_run(t, 0, f"KUOTA MANPOWER {wilayah.upper()} ({i}/{n})")))
 
     bio = io.BytesIO()

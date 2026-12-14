@@ -13,8 +13,9 @@ tema.header("Tim Saya", f"Anggota tim {u['wilayah'] or ''}", "👥")
 with st.expander("🔎 Filter periode & area", expanded=True):
     periode = pilih_periode(sesi.daftar_periode(), "tim_periode")
     df = sesi.tabel_skor(periode, u) if periode else None
-    area = ingat.multiselect("Area", sorted(df["area"].dropna().unique()) if df is not None and not df.empty else [],
-                             "area", "tim_area")
+    ada = df is not None and not df.empty
+    area = ingat.multiselect("Area", sorted(df["area"].dropna().unique()) if ada else [], "area", "tim_area")
+    tim_f = ingat.multiselect("Tim", sorted(df["tim"].dropna().unique()) if ada else [], "tim", "tim_tim")
 
 if periode and df is not None:
     if df.empty:
@@ -22,6 +23,8 @@ if periode and df is not None:
     else:
         if area:
             df = df[df["area"].isin(area)]
+        if tim_f:
+            df = df[df["tim"].isin(tim_f)]
         st.write("")
         tema.baris_kartu([
             tema.kartu("Anggota tim", str(len(df)), f"periode {periode}", ikon="👥"),

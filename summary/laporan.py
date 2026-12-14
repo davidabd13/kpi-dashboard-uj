@@ -17,18 +17,36 @@ import pandas as pd
 from .skema import buat_df
 from .util import ke_angka, ke_jam, norm_besar, teks
 
+# Nama tim baku: dipakai tim_dari_regional() dan pilihan di Pengaturan > Tim & Area.
+JAKARTA_1, JAKARTA_2, OUTER_EAST, OUTER_WEST = "Jakarta 1", "Jakarta 2", "Outer Island East", "Outer Island West"
+DAFTAR_TIM = (JAKARTA_1, JAKARTA_2, OUTER_EAST, OUTER_WEST)
 
-def wilayah_dari_regional(regional) -> str:
-    """'Jakarta 1' -> 'Jakarta 1'; 'Outer Island East'/'West' -> 'Outer Island'; lainnya apa adanya."""
+
+def tim_dari_regional(regional) -> str:
+    """Nama tim dari kolom Regional: 'Jakarta 1', 'Jakarta 2', 'Outer Island East', 'Outer Island West'
+    ('Outer Island' bila tidak disebut East/West); lainnya apa adanya."""
     s = teks(regional)
     low = s.lower()
     if re.search(r"jakarta\s*1\b", low):
-        return "Jakarta 1"
+        return JAKARTA_1
     if re.search(r"jakarta\s*2\b", low):
-        return "Jakarta 2"
+        return JAKARTA_2
     if low.startswith("outer island"):
+        if re.search(r"\beast\b|timur", low):
+            return OUTER_EAST
+        if re.search(r"\bwest\b|barat", low):
+            return OUTER_WEST
         return "Outer Island"
     return s
+
+
+def wilayah_dari_tim(tim: str) -> str:
+    """Wilayah TL dari nama tim: Outer Island East dan West dipegang satu TL (wilayah 'Outer Island')."""
+    return "Outer Island" if teks(tim).lower().startswith("outer island") else teks(tim)
+
+
+def wilayah_dari_regional(regional) -> str:
+    return wilayah_dari_tim(tim_dari_regional(regional))
 
 
 def bangun_alias(alias_cfg: dict | None, akun_ref=()) -> list[tuple[str, str]]:
@@ -53,7 +71,7 @@ def account_toko(nama_toko: str, alias: list[tuple[str, str]]) -> str:
     return ""
 
 
-def turunkan(laporan: pd.DataFrame, alias_cfg: dict | None = None, akun_ref=()) -> tuple[dict[str, pd.DataFrame], list[str]]:
+def turunkan(laporan: pd.DataFrame, alias_cfg: dict | None = None, akun_ref=(), peta_area: dict | None = None) -> tuple[dict[str, pd.DataFrame], list[str]]:
     """laporan: DataFrame kolom kanonik 'laporan_call'. Mengembalikan (4 DataFrame turunan, peringatan)."""
     peringatan: list[str] = []
     d = laporan.copy().reset_index(drop=True)
@@ -68,6 +86,8 @@ def turunkan(laporan: pd.DataFrame, alias_cfg: dict | None = None, akun_ref=()) 
     if len(d) < sebelum:
         peringatan.append(f"{sebelum - len(d)} baris ganda (orang + tanggal + toko sama) digabung")
 
+    # Pemetaan Area -> Tim (diatur admin di Pengaturan); menimpa kolom Regional bila ada
+    peta = {norm_besar(a): teks(t) for a, t in (peta_area or {}).items() if teks(t)}
     # Master manpower
     master, tidak_konsisten = [], 0
     for idm, g in d.groupby("id", sort=False):
@@ -75,10 +95,12 @@ def turunkan(laporan: pd.DataFrame, alias_cfg: dict | None = None, akun_ref=()) 
         jab, reg, area = pilih("jabatan"), pilih("regional"), pilih("area")
         if g["jabatan"].nunique() > 1 or g["regional"].nunique() > 1 or g["area"].nunique() > 1:
             tidak_konsisten += 1
+        area_teks = teks(area.iloc[0]) if len(area) else ""
+        tim = peta.get(norm_besar(area_teks)) or (tim_dari_regional(reg.iloc[0]) if len(reg) else "")
         master.append({"id_manpower": idm, "nama": teks(g["nama"].iloc[0]),
                        "tipe": norm_besar(jab.iloc[0]) if len(jab) else "",
-                       "tl": wilayah_dari_regional(reg.iloc[0]) if len(reg) else "",
-                       "area": teks(area.iloc[0]) if len(area) else "", "aktif": True})
+                       "tl": wilayah_dari_tim(tim), "tim": tim,
+                       "area": area_teks, "aktif": True})
     if tidak_konsisten:
         peringatan.append(f"{tidak_konsisten} manpower punya jabatan/regional/area yang berbeda antar baris; "
                           "dipakai nilai yang paling sering muncul")

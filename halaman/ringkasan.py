@@ -18,15 +18,19 @@ with st.expander("🔎 Filter periode, area & tipe", expanded=True):
     if df.empty:
         st.info("Belum ada data untuk periode ini.")
         st.stop()
-    f1, f2, f3 = st.columns(3)
+    f1, f2, f3, f4 = st.columns(4)
     with f1:
         area = ingat.multiselect("Area", sorted(df["area"].dropna().unique()), "area", "ring_area")
     with f2:
-        tipe = ingat.multiselect("Tipe", sorted(df["tipe"].unique()), "tipe", "ring_tipe")
+        tim_f = ingat.multiselect("Tim", sorted(df["tim"].dropna().unique()), "tim", "ring_tim")
     with f3:
+        tipe = ingat.multiselect("Tipe", sorted(df["tipe"].unique()), "tipe", "ring_tipe")
+    with f4:
         tl = ingat.multiselect("Team Leader", sorted(df["tl_nama"].unique()), "tl", "ring_tl") if u["peran"] == "admin" else []
 if area:
     df = df[df["area"].isin(area)]
+if tim_f:
+    df = df[df["tim"].isin(tim_f)]
 if tipe:
     df = df[df["tipe"].isin(tipe)]
 if tl:

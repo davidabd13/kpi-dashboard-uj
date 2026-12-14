@@ -59,4 +59,7 @@ kategori_skor:
   - {min: 0,  nama: "Perlu pembinaan"}
 
 # Override per tipe, contoh:  per_tipe: { SPG: { bobot: { dokumentasi: 0 } } }
+# Pemetaan Area -> Tim yang menimpa kolom Regional (diatur di Pengaturan > Tim & Area). Contoh: {Depok: "Jakarta 1"}
+peta_area: {}
+
 per_tipe: {}

@@ -60,7 +60,8 @@ def hitung_pratinjau(repo, cfg: dict, hasil_validasi: dict[str, HasilValidasi], 
         raise GagalValidasi("File laporan target call wajib diunggah")
     data = {j: h.df for j, h in hasil_validasi.items() if j != "laporan_call"}
     akun_ref = set(data["ref_promo_wajib"]["account"]) if "ref_promo_wajib" in data else set()
-    turunan, info = laporan.turunkan(hasil_validasi["laporan_call"].df, muat_alias() if alias_cfg is None else alias_cfg, akun_ref)
+    turunan, info = laporan.turunkan(hasil_validasi["laporan_call"].df, muat_alias() if alias_cfg is None else alias_cfg, akun_ref,
+                                     peta_area=cfg.get("peta_area"))
     data.update(turunan)                       # master manpower, itinerary, visit, absensi dari laporan call
 
     _wajib_tipe_valid(data["master_manpower"])
@@ -72,6 +73,9 @@ def hitung_pratinjau(repo, cfg: dict, hasil_validasi: dict[str, HasilValidasi], 
 
     hasil = hitung_periode(data, periode, cfg)
     hasil.peringatan = info + hasil.peringatan
+    per_tim = hasil.manpower["tim"].map(teks).value_counts()
+    hasil.peringatan.insert(0, "Info jumlah manpower per tim: " + "; ".join(f"{t} = {n}" for t, n in per_tim.items()) +
+                            f" (total {int(per_tim.sum())}). Bila tidak sesuai, atur di Pengaturan > Tim & Area.")
     peta = _peta_tl(repo)
     tl_map = {}
     for nama_tl in sorted(set(hasil.manpower["tl"].map(teks))):
@@ -92,7 +96,7 @@ def simpan(repo, cfg: dict, admin: dict, periode: str, hasil: HasilPeriode, tl_m
 
     mp = hasil.manpower.copy()
     mp["tl_id"] = mp["tl"].map(lambda x: tl_map.get(teks(x)))
-    master = mp[["id_manpower", "nama", "tipe", "tl_id", "area", "jam_batas_masuk"]].assign(aktif=True)
+    master = mp[["id_manpower", "nama", "tipe", "tl_id", "area", "tim", "jam_batas_masuk"]].assign(aktif=True)
 
     # Satu panggilan = satu transaksi di database: semua tabel terisi, atau tidak ada yang berubah.
     # Batas adjustment periode yang sudah ada tidak diperpanjang oleh upload ulang (diatur di fungsi SQL).
@@ -101,14 +105,14 @@ def simpan(repo, cfg: dict, admin: dict, periode: str, hasil: HasilPeriode, tl_m
             "p_periode": periode,
             "p_batas": batas.isoformat(),
             "p_manpower": baris_json(master),
-            "p_mp_periode": baris_json(mp[["periode_id", "id_manpower", "nama", "tipe", "tl_id", "area", "jam_batas_masuk"]]),
+            "p_mp_periode": baris_json(mp[["periode_id", "id_manpower", "nama", "tipe", "tl_id", "area", "tim", "jam_batas_masuk"]]),
             "p_ringkasan": baris_json(hasil.ringkasan),
             "p_detail": baris_json(hasil.detail),
         })
     except Exception as e:  # noqa: BLE001  (galat dari database; tidak ada data yang berubah)
         pesan = str(e)
         if "simpan_periode" in pesan and ("does not exist" in pesan or "Could not find" in pesan or "PGRST202" in pesan):
-            raise GagalValidasi("Fungsi simpan_periode belum ada di database. Jalankan sql/007_perbaikan.sql "
+            raise GagalValidasi("Fungsi simpan_periode belum ada di database. Jalankan sql/009_tim_area.sql "
                                 "di Supabase SQL Editor, lalu coba lagi.") from e
         raise GagalValidasi(f"Gagal menyimpan ke database; tidak ada data yang berubah. Detail: {pesan[:300]}") from e
 

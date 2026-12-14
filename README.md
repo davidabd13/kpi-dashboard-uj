@@ -20,7 +20,7 @@ ui/                    tema (warna/CSS di ui/tema.py), komponen tampilan, pengin
 ekspor/                pembuat Excel (excel.py), PPT dari template (ppt.py), klasifikasi absen (absen.py)
 assets/                logo.png dan template_monthly_review.pptx (template PPT Blesscom)
 config/                kpi_default.yaml (bobot & aturan), column_mapping.yaml (nama kolom file upload)
-sql/                   001 skema, 002 keamanan, 003 seed, 004 tambahan, 005-006 (database lama), 007 perbaikan, 008 jadwal shift
+sql/                   001 skema, 002 keamanan, 003 seed, 004 tambahan, 005-006 (database lama), 007 perbaikan, 008 jadwal shift, 009 tim & area
 tests/                 unit test (python -m unittest discover -s tests -t .)
 .github/workflows/     keepalive.yml (anti auto-pause)
 ```
@@ -29,9 +29,10 @@ tests/                 unit test (python -m unittest discover -s tests -t .)
 1. `python -m venv .venv && source .venv/bin/activate` (Windows: `.venv\Scripts\activate`)
 2. `pip install -r requirements.txt`
 3. Buat project Supabase, lalu di **SQL Editor** jalankan berurutan: `sql/001_schema.sql`, `002_keamanan.sql`,
-   `003_seed.sql`, `004_tambahan.sql`, lalu **`007_perbaikan.sql` dan `008_jadwal_shift.sql` (wajib untuk semua instalasi)**.
-   Database lama (sudah berjalan dari versi sebelumnya): jalankan juga `005_password_123456.sql` (password awal 123456)
-   dan `006_rincian_adjustment.sql` (kolom rincian temuan pada adjustment) bila belum, lalu `007_perbaikan.sql` dan `008_jadwal_shift.sql`.
+   `003_seed.sql`, `004_tambahan.sql`, lalu **`007_perbaikan.sql`, `008_jadwal_shift.sql`, dan `009_tim_area.sql` (wajib untuk semua instalasi)**.
+   Database lama (sudah berjalan dari versi sebelumnya): jalankan juga `005_password_123456.sql` (fungsi password awal 123456; password yang ada tidak diubah)
+   dan `006_rincian_adjustment.sql` (kolom rincian temuan pada adjustment) bila belum, lalu `007`, `008`, dan `009`.
+   Setelah `009` dijalankan, jangan jalankan `007` lagi (file akan menolak dengan pesan galat).
 4. Salin `.streamlit/secrets.toml.example` menjadi `.streamlit/secrets.toml`, isi URL dan **service_role key**
    (Project Settings > API). Jangan commit file ini.
 5. Jalankan: `streamlit run app.py`
@@ -106,3 +107,10 @@ periksa pratinjau, Simpan. TL mengajukan adjustment sampai batas waktu; admin me
 - **Batas adjustment tidak diperpanjang oleh upload ulang.** Batas ditetapkan pada upload pertama periode
   (hari upload + `batas_adjustment_hari`). Untuk membukanya lagi, ubah kolom `batas_adjustment` pada tabel `periode`.
 - **Jabatan harus MD MIX, MD MOD, atau SPG.** Jabatan lain ditolak saat Validasi & hitung dengan daftar nama yang bermasalah.
+
+
+## Tim, Area, dan PPT (tambahan)
+- Jalankan `sql/009_tim_area.sql` setelah 008 (kolom `tim` pada manpower).
+- Pengaturan > **Tim & Area**: petakan Area -> Tim (mis. "Outer Island East" / "Outer Island West"). Pemetaan ini menimpa Regional dari laporan call. Setelah mengubahnya, upload ulang laporan call.
+- Tim "Outer Island East/West" tetap dikelola satu TL (wilayah Outer Island); filter Tim tersedia di Dashboard, Scorecard, Tim Saya, Jadwal Shift, dan Laporan.
+- PPT Monthly Review: tabel menyesuaikan tinggi baris dan ukuran huruf agar muat dalam SATU slide. Slide lanjutan baru dibuat jika melebihi kapasitas (Kuota SPG/MOD 26, MIX 22; Target Call SPG/MOD 24, MIX 14; Absensi 28 baris).

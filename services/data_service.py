@@ -43,12 +43,14 @@ def tabel_skor(repo, periode: str, user: dict) -> pd.DataFrame:
     """Satu baris per manpower: identitas + skor sistem/akhir + kategori."""
     mp = manpower_tim(repo, periode, user)
     if mp.empty:
-        return pd.DataFrame(columns=["id_manpower", "nama", "tipe", "area", "tl_id", "tl_nama",
+        return pd.DataFrame(columns=["id_manpower", "nama", "tipe", "area", "tim", "tl_id", "tl_nama",
                                      "skor_sistem", "skor_akhir", "kategori"])
     skor = pd.DataFrame(repo.semua("skor_periode", eq={"periode_id": periode}))
     df = mp.merge(skor[["id_manpower", "skor_sistem", "skor_akhir", "kategori"]], on="id_manpower", how="left")
     df["tl_nama"] = df["tl_id"].map(nama_pengguna(repo)).fillna("-")
-    return df[["id_manpower", "nama", "tipe", "area", "tl_id", "tl_nama", "skor_sistem", "skor_akhir", "kategori"]]
+    if "tim" not in df.columns:                      # periode lama (sebelum kolom tim ada)
+        df["tim"] = None
+    return df[["id_manpower", "nama", "tipe", "area", "tim", "tl_id", "tl_nama", "skor_sistem", "skor_akhir", "kategori"]]
 
 
 def ringkasan_manpower(repo, periode: str, id_manpower: str, user: dict) -> list[dict]:

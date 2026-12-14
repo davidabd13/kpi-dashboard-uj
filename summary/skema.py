@@ -8,7 +8,7 @@ KOLOM: dict[str, list[str]] = {
     "laporan_call": ["tanggal", "regional", "area", "nama", "jabatan", "toko", "actual_call",
                      "check_in", "check_out", "durasi"],
     # --- jenis TURUNAN dari laporan_call (master, itinerary, visit, absensi tidak diunggah terpisah) ---
-    "master_manpower": ["id_manpower", "nama", "tipe", "tl", "area", "aktif", "jam_batas_masuk"],
+    "master_manpower": ["id_manpower", "nama", "tipe", "tl", "area", "aktif", "jam_batas_masuk", "tim"],
     "absensi": ["id_manpower", "tanggal", "status", "jam_masuk", "jam_jadwal", "terlambat", "keterangan"],
     "itinerary": ["id_manpower", "tanggal", "kode_toko", "account"],
     "realisasi_visit": ["id_manpower", "tanggal", "kode_toko", "account", "jam_checkin", "jam_checkout"],

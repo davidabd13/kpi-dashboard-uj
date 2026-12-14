@@ -16,7 +16,7 @@ from summary.util import batas_periode, ke_tanggal, norm_besar, teks
 SHIFT = ("pagi", "siang", "mobile", "libur")
 LABEL = {"pagi": "Pagi", "siang": "Siang", "mobile": "Mobile", "libur": "Libur", "": ""}
 HARI3 = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"]
-KOLOM_MP = ["id_manpower", "nama", "tipe", "area", "tl_id"]
+KOLOM_MP = ["id_manpower", "nama", "tipe", "area", "tim", "tl_id"]
 
 
 def _cek(user: dict) -> None:
@@ -24,7 +24,8 @@ def _cek(user: dict) -> None:
         raise TidakBerwenang("Hanya TL dan admin yang dapat mengelola jadwal shift")
 
 
-def daftar_manpower(repo, user: dict, area: list | None = None, termasuk_md: bool = False, tl_id: str | None = None) -> pd.DataFrame:
+def daftar_manpower(repo, user: dict, area: list | None = None, termasuk_md: bool = False, tl_id: str | None = None,
+                    tim: list | None = None) -> pd.DataFrame:
     """Manpower aktif yang boleh dijadwalkan pengguna (TL: timnya; admin: semua atau satu TL)."""
     _cek(user)
     eq = {"aktif": True}
@@ -37,6 +38,8 @@ def daftar_manpower(repo, user: dict, area: list | None = None, termasuk_md: boo
         df = df[df["tipe"] == "SPG"]
     if area:
         df = df[df["area"].isin(area)]
+    if tim:
+        df = df[df["tim"].isin(tim)]
     return df.sort_values("nama").reset_index(drop=True)
 
 

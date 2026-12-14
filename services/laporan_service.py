@@ -13,14 +13,21 @@ from services.umum import hari_ini
 from summary.util import batas_periode
 
 
-def kumpulkan(repo, cfg: dict, periode: str, user: dict, tl_id: str | None = None) -> dict:
+def kumpulkan(repo, cfg: dict, periode: str, user: dict, tl_id: str | None = None, tim: str | None = None) -> dict:
+    nama_tim = tim
     tim = ds.manpower_tim(repo, periode, user)
     if tim.empty:
         raise GagalValidasi(f"Belum ada data manpower untuk periode {periode}")
+    if "tim" not in tim.columns:
+        tim["tim"] = None
     if tl_id:
         tim = tim[tim["tl_id"] == tl_id]
         if tim.empty:
             raise GagalValidasi("Tidak ada manpower untuk TL yang dipilih pada periode ini")
+    if nama_tim:
+        tim = tim[tim["tim"] == nama_tim]
+        if tim.empty:
+            raise GagalValidasi(f"Tidak ada manpower pada tim {nama_tim}")
     ids = set(tim["id_manpower"])
     pengguna = {p["id"]: p for p in repo.semua("pengguna", kolom="id,nama,wilayah")}
     tim = tim.assign(tl_nama=tim["tl_id"].map(lambda x: (pengguna.get(x) or {}).get("nama", "-")))
@@ -53,7 +60,9 @@ def kumpulkan(repo, cfg: dict, periode: str, user: dict, tl_id: str | None = Non
 
     awal, akhir = batas_periode(periode)
     wilayah = "Semua TL"
-    if tl_id and (pengguna.get(tl_id) or {}).get("wilayah"):
+    if nama_tim:
+        wilayah = nama_tim
+    elif tl_id and (pengguna.get(tl_id) or {}).get("wilayah"):
         wilayah = pengguna[tl_id]["wilayah"]
     elif user["peran"] == "tl":
         wilayah = user.get("wilayah") or (pengguna.get(user["id"]) or {}).get("wilayah") or "Tim saya"

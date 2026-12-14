@@ -27,13 +27,22 @@ with st.expander("🔎 Filter periode & tim", expanded=True):
         tl_id = None if pilih == "(semua TL)" else pilih
 if not periode:
     st.stop()
-param = (periode, tl_id, u["id"])
+skup = sesi.tabel_skor(periode, u)
+if tl_id and not skup.empty:
+    skup = skup[skup["tl_id"] == tl_id]
+daftar_tim = sorted(skup["tim"].dropna().unique()) if not skup.empty else []
+tim = None
+if len(daftar_tim) > 1:
+    with st.expander("Tim", expanded=True):
+        pilih_tim = ingat.selectbox("Tim", ["(semua tim)"] + daftar_tim, "tim_lap", "lap_tim")
+        tim = None if pilih_tim == "(semua tim)" else pilih_tim
+param = (periode, tl_id, tim, u["id"])
 
 
 def _siapkan(jenis: str, fungsi, nama_file: str, mime: str) -> None:
     try:
         with st.spinner("Menyusun laporan..."):
-            d = laporan_service.kumpulkan(repo, cfg, periode, u, tl_id)
+            d = laporan_service.kumpulkan(repo, cfg, periode, u, tl_id, tim)
             isi = fungsi(d)
     except (GagalValidasi, TidakBerwenang) as e:
         st.error(str(e))
@@ -61,8 +70,10 @@ with kanan:
     with tema.panel("PPT Monthly Review", "📽️"):
         st.caption("Memakai template Blesscom Anda: Kuota Manpower, Absensi, dan Target Call terisi otomatis. "
                    "Activity Own & Comp dan Key Issue tetap slide kosong untuk diisi TL.")
-        if u["peran"] == "admin" and tl_id is None:
-            st.info("Pilih satu Team Leader untuk membuat PPT.")
+        if u["peran"] == "admin" and tl_id is None and tim is None:
+            st.info("Pilih satu Team Leader (atau satu tim) untuk membuat PPT.")
+        elif len(daftar_tim) > 1 and tim is None:
+            st.info("PPT dibuat per tim. Pilih salah satu tim di atas (mis. Outer Island East atau West).")
         elif st.button("Siapkan PPT", key="b_ppt"):
             _siapkan("ppt", lambda d: buat_ppt(laporan_service.data_ppt(d), TEMPLATE),
                      lambda d: f"Monthly_Review_{d['periode']}_{d['wilayah'].replace(' ', '_')}.pptx",

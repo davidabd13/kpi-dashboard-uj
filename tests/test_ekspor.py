@@ -134,24 +134,30 @@ class TestPptHalamanLanjutan(unittest.TestCase):
     def tabel(prs, nomor_slide):
         return [(sh.name, [[c.text for c in r.cells] for r in list(sh.table.rows)[1:]]) for sh in prs.slides[nomor_slide].shapes if sh.has_table]
 
-    def test_tabel_dipecah_ke_beberapa_slide(self):
+    def test_muat_satu_slide_selama_di_bawah_kapasitas(self):
+        prs = Presentation(io.BytesIO(buat_ppt(self.data(24, 20, 10, 28), TEMPLATE)))
+        self.assertEqual(len(prs.slides), 11)                                                        # tidak ada slide tambahan
+        kuota = self.tabel(prs, 3)
+        self.assertEqual([len(rows) for _, rows in kuota], [24, 20, 10])
+        for s in (3, 5):
+            for sh in prs.slides[s].shapes:
+                if sh.has_table:
+                    self.assertLessEqual(sh.top + sh.height, 10.95 * 914400 + 1)                       # tidak keluar slide
+
+    def test_baru_dipecah_jika_melebihi_kapasitas(self):
         prs = Presentation(io.BytesIO(buat_ppt(self.data(40, 20, 10, 30), TEMPLATE)))
-        # Kuota: SPG 40/16 = 3 halaman. Absensi: 30/12 = 3. Target call: SPG 40/16 = 3 -> 11 + 2 + 2 + 2 = 17 slide
-        self.assertEqual(len(prs.slides), 17)
-        kuota = [self.tabel(prs, i) for i in (3, 4, 5)]
-        spg = [t for t in (k[0] for k in kuota)]
-        self.assertEqual([len(rows) for _, rows in spg], [16, 16, 8])
-        self.assertEqual(spg[1][1][0][0], "17")                                                      # penomoran lanjut antar halaman
-        self.assertEqual(spg[2][1][-1][2], "SPG 39")
+        self.assertEqual(len(prs.slides), 14)                                                        # Kuota, Target Call, Absensi masing2 +1
+        kuota = [self.tabel(prs, i) for i in (3, 4)]
+        spg = [k[0] for k in kuota]
+        self.assertEqual(sum(len(rows) for _, rows in spg), 40)
+        self.assertEqual(spg[1][1][0][0], str(len(spg[0][1]) + 1))                                   # penomoran lanjut antar halaman
         teks = lambda i: " ".join(sh.text_frame.text for sh in prs.slides[i].shapes if sh.has_text_frame)  # noqa: E731
         self.assertIn("Vaccant", teks(3))
-        self.assertNotIn("Vaccant", teks(4))                                                         # ringkasan kuota hanya di halaman pertama
-        self.assertIn("(2/3)", teks(4))
+        self.assertNotIn("Vaccant", teks(4))
+        self.assertIn("(2/2)", teks(4))
         absen_slides = [i for i in range(len(prs.slides)) if "Issue Absensi" in teks(i)]
-        self.assertEqual(len(absen_slides), 3)
-        self.assertTrue(any(sh.has_table and sh.table.cell(0, 0).text.strip().startswith("Total Team") for sh in prs.slides[absen_slides[0]].shapes))
-        self.assertFalse(any(sh.has_table and sh.table.cell(0, 0).text.strip().startswith("Total Team") for sh in prs.slides[absen_slides[1]].shapes))
-        self.assertIn("lanjutan 2/3", teks(absen_slides[1]))
+        self.assertEqual(len(absen_slides), 2)
+        self.assertIn("lanjutan 2/2", teks(absen_slides[1]))
 
     def test_tabel_tanpa_data_dihapus_bersama_labelnya(self):
         prs = Presentation(io.BytesIO(buat_ppt(self.data(5, 0, 0, 0), TEMPLATE)))

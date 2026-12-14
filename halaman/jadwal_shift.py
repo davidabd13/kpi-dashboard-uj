@@ -38,8 +38,11 @@ with st.expander("🔎 Filter periode, area & tim", expanded=True):
         tl_id = None if pilih_tl == "(semua)" else pilih_tl
     md = st.checkbox("Tampilkan MD juga (default: hanya SPG)", key="js_md")
     semua_mp = js.daftar_manpower(repo, u, termasuk_md=md, tl_id=tl_id)
+    tim_f = ingat.multiselect("Tim", sorted(semua_mp["tim"].dropna().unique()), "tim", "js_tim")
     area = ingat.multiselect("Area", sorted(semua_mp["area"].dropna().unique()), "area", "js_area")
 mp = semua_mp[semua_mp["area"].isin(area)] if area else semua_mp
+if tim_f:
+    mp = mp[mp["tim"].isin(tim_f)]
 
 st.caption(f"Standar: **Pagi** normal sampai {std['pagi']['batas']:%H:%M} | **Siang** normal sampai {std['siang']['batas']:%H:%M} "
            f"(rentang {std['siang']['awal']:%H:%M}) | **Mobile** aturan MD, batas {std['mobile']['batas']:%H:%M} | **Libur** tidak dinilai. "

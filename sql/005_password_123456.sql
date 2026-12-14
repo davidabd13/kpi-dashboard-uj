@@ -1,7 +1,8 @@
 -- =====================================================================
 -- 005_password_123456.sql : Samakan password awal menjadi 123456 pada database yang SUDAH berjalan.
--- Jalankan di SQL Editor (aman dijalankan berulang). Instalasi baru tidak perlu file ini
--- karena 001/003/004 sudah memakai 123456.
+-- Instalasi baru tidak perlu file ini karena 001/003/004 sudah memakai 123456.
+-- File ini hanya memperbarui fungsi. Reset SEMUA akun ada di bagian bawah dan sengaja dinonaktifkan;
+-- untuk mereset satu akun pakai menu Pengaturan > Pengguna.
 -- =====================================================================
 
 create or replace function ubah_password(p_user uuid, p_password_baru text)
@@ -52,13 +53,14 @@ end $$;
 revoke execute on function ubah_password(uuid, text), reset_password_awal(uuid),
                            buat_pengguna(text, text, text, text) from public, anon, authenticated;
 
--- Reset SEMUA akun yang ada ke 123456 dan buka kunci login
-update pengguna
-   set password_hash = extensions.crypt('123456', extensions.gen_salt('bf')),
-       gagal_login = 0, terkunci_sampai = null, wajib_ganti_password = true;
+-- BAHAYA: mereset password SEMUA akun ke 123456, termasuk yang sudah diganti pemiliknya.
+-- Hanya untuk migrasi awal database lama. Hapus tanda komentar bila memang itu yang diinginkan.
+-- update pengguna
+--    set password_hash = extensions.crypt('123456', extensions.gen_salt('bf')),
+--        gagal_login = 0, terkunci_sampai = null, wajib_ganti_password = true;
 
--- Tes (harus mengembalikan 1 baris):
-select * from verifikasi_login('david', '123456');
+-- Tes setelah reset di atas (harus mengembalikan 1 baris; bila password salah, hitungan gagal login bertambah):
+-- select * from verifikasi_login('david', '123456');
 
 -- OPSIONAL: tanpa paksa ganti password saat login pertama (kurang aman untuk aplikasi publik):
 -- update pengguna set wajib_ganti_password = false;
