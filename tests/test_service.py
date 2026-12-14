@@ -5,7 +5,7 @@ from services import adjustment_service as adj
 from services import data_service as ds
 from services import periode_service, upload_service
 from services.galat import GagalValidasi, TidakBerwenang
-from tests.contoh_data import ALIAS_TES, PERIODE, cfg as buat_cfg, file_unggahan
+from tests.contoh_data import ALIAS_TES, JAM_TOKO_TES, PERIODE, cfg as buat_cfg, file_unggahan
 from tests.fake_supabase import FakeKlien
 
 ADMIN = {"id": "adm", "nama": "David", "peran": "admin"}
@@ -17,6 +17,7 @@ class TestService(unittest.TestCase):
     def setUp(self):
         self.k = FakeKlien()
         self.repo = Repo(self.k)
+        self.k.tabel("jam_toko").extend(dict(r) for r in JAM_TOKO_TES)
         self.cfg = buat_cfg()
         self.cfg["proses"] = {"batas_adjustment_hari": 5, "retensi_detail_bulan": 6}
         self.k.tabel("pengguna").extend([

@@ -23,6 +23,7 @@ class HasilPeriode:
     detail: pd.DataFrame         # -> tabel detail_temuan
     manpower: pd.DataFrame       # -> tabel manpower_periode
     peringatan: list[str]
+    toko_stay: pd.DataFrame      # -> tabel jam_toko (kode_toko, tl, area)
 
 
 def _normalisasi(df: pd.DataFrame, jenis: str) -> pd.DataFrame:
@@ -47,6 +48,17 @@ def _per_mp(df: pd.DataFrame) -> dict:
     if df.empty:
         return {}
     return {k: g.reset_index(drop=True) for k, g in df.groupby("id_manpower", sort=False)}
+
+
+def _toko_stay(itinerary: pd.DataFrame, master: pd.DataFrame) -> pd.DataFrame:
+    """Toko yang pernah menjadi satu-satunya toko seseorang dalam sehari, dengan TL dan area yang paling sering."""
+    kolom = ["kode_toko", "tl", "area"]
+    d = itinerary.merge(master[["id_manpower", "tl", "area"]], on="id_manpower") if len(itinerary) else itinerary
+    if d.empty:
+        return pd.DataFrame(columns=kolom)
+    d = d[d.groupby(["id_manpower", "tanggal"])["kode_toko"].transform("nunique") == 1]
+    baris = [{"kode_toko": toko, **{k: g[k].map(teks).mode().iloc[0] for k in ("tl", "area")}} for toko, g in d.groupby("kode_toko")]
+    return pd.DataFrame(baris, columns=kolom)
 
 
 def hitung_periode(data: dict[str, pd.DataFrame], periode: str, cfg: dict) -> HasilPeriode:
@@ -79,14 +91,15 @@ def hitung_periode(data: dict[str, pd.DataFrame], periode: str, cfg: dict) -> Ha
             peringatan.append(f"{int((~dalam).sum())} baris '{jenis}' di luar periode {periode} diabaikan")
         d[jenis] = df[dalam].reset_index(drop=True)
 
-    # Jadwal shift (diisi TL): opsional, tidak memicu peringatan bila kosong
-    jadwal_df = _normalisasi(data["jadwal_shift"], "jadwal_shift") if data.get("jadwal_shift") is not None and len(data["jadwal_shift"]) else kosong_df("jadwal_shift")
-    jadwal_df = jadwal_df[jadwal_df["tanggal"].map(lambda t: t is not None and awal <= t <= akhir).astype(bool)]
-    jadwal_df = jadwal_df.assign(shift=jadwal_df["shift"].map(lambda x: teks(x).lower()))
-    jadwal_mp: dict = {}
-    for r in jadwal_df.itertuples(index=False):
-        if r.shift in ("pagi", "siang", "mobile", "libur"):
-            jadwal_mp.setdefault(r.id_manpower, {})[r.tanggal] = r.shift
+    # Rentang jam masuk per toko stay (menu Jadwal Shift); toko yang jamnya kosong tidak ikut
+    jam_df = data.get("jam_toko")
+    jam_toko = {} if jam_df is None or jam_df.empty else {
+        r["kode_toko"]: rentang for r in _normalisasi(jam_df, "jam_toko").to_dict("records") if (rentang := absensi.rentang_toko(r))}
+    toko_stay = _toko_stay(d["itinerary"], master)
+    belum = sorted(set(toko_stay["kode_toko"]) - set(jam_toko))
+    if belum:
+        peringatan.append(f"{len(belum)} toko stay belum diisi jam masuknya; keterlambatan di toko itu belum dinilai. "
+                          f"Simpan hasil ini, isi di menu Jadwal Shift, lalu unggah ulang laporan call (contoh: {', '.join(belum[:3])})")
 
     # File input yang tidak ada = komponennya TIDAK DINILAI (bukan dihitung 0%)
     ada = {j: not d[j].empty for j in ("price_facing", "dokumentasi_sewa", "promo_own", "expired_date")}
@@ -144,7 +157,7 @@ def hitung_periode(data: dict[str, pd.DataFrame], periode: str, cfg: dict) -> Ha
             dokumentasi=sub("dokumentasi_sewa", m.id_manpower), promo=sub("promo_own", m.id_manpower),
             expired=sub("expired_date", m.id_manpower), skp=sub("list_skp", m.id_manpower),
             pf_orang=pf_orang.get(m.id_manpower, set()), pf_global=pf_global, promo_wajib=promo_wajib, akun_toko=akun_toko, ada=ada,
-            jadwal=jadwal_mp.get(m.id_manpower, {}),
+            jam_toko=jam_toko,
         )
         tdk = k.pf_orang - {teks(x) for x in k.itinerary["kode_toko"]}
         if tdk:
@@ -177,4 +190,4 @@ def hitung_periode(data: dict[str, pd.DataFrame], periode: str, cfg: dict) -> Ha
     kolom_detail = ["periode_id", "id_manpower", "komponen", "kode_toko", "account", "tanggal", "jenis_temuan", "keterangan"]
     detail_df = pd.DataFrame(detail_semua, columns=kolom_detail[1:]).assign(periode_id=periode)[kolom_detail]
     mp_df = master.assign(periode_id=periode)[["periode_id", "id_manpower", "nama", "tipe", "tl", "tim", "area", "jam_batas_masuk"]]
-    return HasilPeriode(ringkasan, pd.DataFrame(skor_rows), detail_df, mp_df, peringatan)
+    return HasilPeriode(ringkasan, pd.DataFrame(skor_rows), detail_df, mp_df, peringatan, toko_stay)

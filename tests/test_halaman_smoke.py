@@ -186,8 +186,14 @@ class TestHalamanSmoke(Lingkungan):
         self.assertNotIn("M002", h)
         self.assertNotIn("M003", h)
 
-    def test_jadwal_shift_tim_tanpa_spg_berhenti_dengan_pesan(self):
-        self.assertFalse(self.jalankan("halaman/jadwal_shift.py", TL1))           # TL1 hanya punya MD (checkbox MD mati)
+    def test_jadwal_shift_kosong_dan_toko_belum_diisi(self):
+        self.jalankan("halaman/jadwal_shift.py", TL1)
+        self.assertFalse(any("belum diisi" in w for w in self.st.out["warning"]))
+        self.k.tabel("jam_toko").append({"kode_toko": "S9", "tl_id": "tl1", "area": "Jakarta"})
+        self.assertTrue(self.jalankan("halaman/jadwal_shift.py", TL1))
+        self.assertTrue(any("belum diisi" in w for w in self.st.out["warning"]))
+        self.k.tabel("jam_toko").clear()                                          # belum ada upload
+        self.assertFalse(self.jalankan("halaman/jadwal_shift.py", TL1))
         self.assertEqual(self.st.out["error"], [])
 
     def test_filter_diingat_saat_pindah_halaman(self):

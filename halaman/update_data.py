@@ -34,8 +34,8 @@ with tab_up:
     ada = [p for p in sesi.daftar_periode() if p["id"] == periode]
     ubah = jadwal_service.perubahan_setelah_upload(sesi.repo(), periode) if ada else None
     if ubah:
-        st.warning(f"Jadwal shift diubah TL setelah upload terakhir ({ubah[:16].replace('T', ' ')}). "
-                   "Unggah ulang laporan call agar keterlambatan dihitung ulang dengan jadwal terbaru.")
+        st.warning(f"Jam toko di Jadwal Shift diubah setelah upload terakhir ({ubah[:16].replace('T', ' ')}). "
+                   "Unggah ulang laporan call agar keterlambatan dihitung ulang dengan jam terbaru.")
     if ada and ada[0]["status"] == "closing":
         st.warning("Periode ini sudah ditutup; upload ulang tidak diizinkan.")
     elif ada:

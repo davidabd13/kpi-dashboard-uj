@@ -67,9 +67,9 @@ def hitung_pratinjau(repo, cfg: dict, hasil_validasi: dict[str, HasilValidasi], 
     _wajib_tipe_valid(data["master_manpower"])
 
     master = data["master_manpower"].copy()
-    master["jam_batas_masuk"] = None                      # standar jam masuk kini per shift (jadwal_shift), bukan per orang
+    master["jam_batas_masuk"] = None                      # standar jam masuk kini per toko (jam_toko), bukan per orang
     data["master_manpower"] = master
-    data["jadwal_shift"] = jadwal_service.untuk_hitung(repo, periode)   # jadwal shift yang diisi TL
+    data["jam_toko"] = jadwal_service.untuk_hitung(repo)   # rentang jam masuk toko stay yang diisi TL
 
     hasil = hitung_periode(data, periode, cfg)
     hasil.peringatan = info + hasil.peringatan
@@ -117,6 +117,10 @@ def simpan(repo, cfg: dict, admin: dict, periode: str, hasil: HasilPeriode, tl_m
         raise GagalValidasi(f"Gagal menyimpan ke database; tidak ada data yang berubah. Detail: {pesan[:300]}") from e
 
     catatan = hitung_ulang_skor(repo, cfg, periode)       # sekaligus menerapkan adjustment disetujui yang sudah ada
+    baru = jadwal_service.catat_toko_stay(repo, hasil.toko_stay, tl_map)
+    if baru:
+        catatan.append(f"{len(baru)} toko stay baru ditambahkan ke Jadwal Shift. Isi jam masuknya, lalu unggah ulang laporan call "
+                       f"(contoh: {', '.join(baru[:3])})")
     for f in info_file:
         repo.sisip("upload_log", [{"periode_id": periode, "jenis_file": f["jenis"], "nama_file": f["nama"],
                                    "jumlah_baris": f["baris"], "diupload_oleh": admin["id"]}])

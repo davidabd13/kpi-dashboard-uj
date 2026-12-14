@@ -1,92 +1,104 @@
 import datetime as dt
 import unittest
 
-import pandas as pd
-
+from services import adjustment_service as adj
 from services import jadwal_service as js
 from services import upload_service
 from services.galat import GagalValidasi, TidakBerwenang
-from summary.skema import buat_df
 from tests.contoh_data import ALIAS_TES, PERIODE, file_unggahan
 from tests.test_tambahan import ADMIN, TL1, TL2, TL3, Lingkungan
 
 
-class TestJadwalService(Lingkungan):
-    def test_daftar_manpower_menurut_peran_dan_filter(self):
-        self.assertEqual(set(js.daftar_manpower(self.repo, TL3)["id_manpower"]), {"M003"})          # SPG tim TL3
-        self.assertEqual(len(js.daftar_manpower(self.repo, TL1)), 0)                                  # tim TL1 hanya MD
-        self.assertEqual(set(js.daftar_manpower(self.repo, TL1, termasuk_md=True)["id_manpower"]), {"M001"})
-        self.assertEqual(set(js.daftar_manpower(self.repo, ADMIN, termasuk_md=True)["id_manpower"]), {"M001", "M002", "M003"})
-        self.assertEqual(set(js.daftar_manpower(self.repo, ADMIN, termasuk_md=True, tl_id="tl2")["id_manpower"]), {"M002"})
-        self.assertEqual(len(js.daftar_manpower(self.repo, ADMIN, termasuk_md=True, area=["Tidak Ada"])), 0)
+def jam(toko, *nilai):
+    return {"kode_toko": toko, **dict(zip(js.JAM, nilai))}
+
+
+class TestJamToko(Lingkungan):
+    def unggah(self):
+        hasil, tl_map = upload_service.hitung_pratinjau(self.repo, self.cfg, file_unggahan(), PERIODE, alias_cfg=ALIAS_TES)
+        catatan = upload_service.simpan(self.repo, self.cfg, ADMIN, PERIODE, hasil, tl_map, [])
+        return hasil, catatan
+
+    def baris(self, toko):
+        return next(r for r in self.k.tabel("jam_toko") if r["kode_toko"] == toko)
+
+    def test_toko_stay_dicatat_saat_upload_disimpan(self):
+        self.k.tabel("jam_toko").clear()
+        _, catatan = self.unggah()
+        self.assertEqual({r["kode_toko"] for r in self.k.tabel("jam_toko")}, {"S1", "S2", "S3", "S4"})
+        self.assertEqual((self.baris("S4")["tl_id"], self.baris("S4")["area"]), ("tl1", "Jakarta"))
+        self.assertTrue(any("4 toko stay baru" in c for c in catatan))
+        self.assertFalse(any("toko stay baru" in c for c in self.unggah()[1]))             # unggah ulang: tidak ada yang baru
+
+    def test_unggah_ulang_tidak_menghapus_jam(self):
+        js.simpan(self.repo, ADMIN, [jam("S4", "07:00", "08:00")])
+        self.unggah()
+        self.assertEqual((self.baris("S4")["pagi_min"], self.baris("S4")["pagi_max"]), ("07:00:00", "08:00:00"))
+
+    def test_daftar_menurut_peran_dan_yang_belum_diisi_di_bawah(self):
+        js.simpan(self.repo, ADMIN, [jam("S3")])
+        self.assertEqual(js.daftar(self.repo, ADMIN)["kode_toko"].tolist()[-1], "S3")
+        for tl in (TL1, TL2, TL3):
+            self.assertEqual(set(js.daftar(self.repo, tl)["tl_id"]) - {tl["id"]}, set())
+        self.assertIn("S4", set(js.daftar(self.repo, TL1)["kode_toko"]))
         with self.assertRaises(TidakBerwenang):
-            js.daftar_manpower(self.repo, {"id": "x", "peran": "manpower"})
+            js.daftar(self.repo, {"id": "x", "peran": "manpower"})
 
-    def test_simpan_ubah_hapus_dan_batas_akses(self):
-        hasil = js.simpan(self.repo, TL3, [{"id_manpower": "m003", "tanggal": "2026-10-05", "shift": "Siang"},
-                                           {"id_manpower": "M003", "tanggal": dt.date(2026, 10, 6), "shift": "pagi"}])
-        self.assertEqual(hasil, {"disimpan": 2, "dihapus": 0})
-        self.assertEqual(sorted((r["tanggal"], r["shift"]) for r in self.k.tabel("jadwal_shift")), [("2026-10-05", "siang"), ("2026-10-06", "pagi")])
-        js.simpan(self.repo, TL3, [{"id_manpower": "M003", "tanggal": "2026-10-05", "shift": "libur"}])   # ubah
-        js.simpan(self.repo, TL3, [{"id_manpower": "M003", "tanggal": "2026-10-06", "shift": ""}])        # kosongkan
-        self.assertEqual([(r["tanggal"], r["shift"]) for r in self.k.tabel("jadwal_shift")], [("2026-10-05", "libur")])
-        with self.assertRaises(TidakBerwenang):                                                           # bukan timnya
-            js.simpan(self.repo, TL1, [{"id_manpower": "M003", "tanggal": "2026-10-05", "shift": "pagi"}])
+    def test_simpan_dan_batas_akses(self):
+        self.assertEqual(js.simpan(self.repo, TL1, [jam("s4", dt.time(7, 0), "09:00", "13.00", "14:30")]), 1)
+        self.assertEqual([self.baris("S4")[j] for j in js.JAM], ["07:00:00", "09:00:00", "13:00:00", "14:30:00"])
+        log = [a for a in self.k.tabel("audit_log") if a["aksi"] == "ubah_jam_toko"]
+        self.assertEqual((log[0]["nilai_sebelum"][0]["pagi_min"], log[0]["nilai_sesudah"][0]["pagi_min"]), ("06:00", "07:00:00"))
+        with self.assertRaises(TidakBerwenang):
+            js.simpan(self.repo, TL3, [jam("S4", "07:00", "09:00")])
+
+    def test_jam_tidak_valid_ditolak_dan_tidak_ada_yang_tersimpan(self):
+        for salah in (("07:00", None), (None, None, "13:00", None), ("09:00", "07:00"), ("jam 7", "09:00"), ("07:00", "13:30", "13:00", "14:30")):
+            with self.subTest(salah=salah), self.assertRaises(GagalValidasi):
+                js.simpan(self.repo, ADMIN, [jam("S1", "05:00", "05:30"), jam("S4", *salah)])
+        self.assertEqual(self.baris("S1")["pagi_min"], "06:00")
         with self.assertRaises(GagalValidasi):
-            js.simpan(self.repo, TL3, [{"id_manpower": "M003", "tanggal": "2026-10-05", "shift": "malam"}])
-        self.assertTrue(any(a["aksi"] == "ubah_jadwal_shift" for a in self.k.tabel("audit_log")))
+            js.simpan(self.repo, ADMIN, [jam("TIDAK ADA", "07:00", "09:00")])
 
-    def test_ambil_hanya_milik_pengguna_dan_periode(self):
-        js.simpan(self.repo, ADMIN, [{"id_manpower": "M003", "tanggal": "2026-10-05", "shift": "siang"},
-                                     {"id_manpower": "M002", "tanggal": "2026-10-05", "shift": "pagi"},
-                                     {"id_manpower": "M003", "tanggal": "2026-11-05", "shift": "siang"}])
-        self.assertEqual(list(js.ambil(self.repo, TL3, "2026-10")["id_manpower"]), ["M003"])
-        self.assertEqual(len(js.ambil(self.repo, ADMIN, "2026-10")), 2)
-        self.assertEqual(len(js.ambil(self.repo, TL1, "2026-10")), 0)
+    def test_beda_hanya_baris_yang_berubah(self):
+        lama = js.daftar(self.repo, ADMIN)
+        baru = lama.copy()
+        self.assertEqual(js.beda(lama, baru), [])
+        baru.loc[1, "pagi_max"] = dt.time(10, 0)
+        self.assertEqual([(b["kode_toko"], b["pagi_max"]) for b in js.beda(lama, baru)], [(lama.loc[1, "kode_toko"], dt.time(10, 0))])
+        baru.loc[1, "pagi_max"] = "jam sepuluh"                                             # salah ketik tidak diabaikan diam-diam
+        with self.assertRaisesRegex(GagalValidasi, "jam sepuluh"):
+            js.simpan(self.repo, ADMIN, js.beda(lama, baru))
 
-    def test_impor_melewati_nama_asing_dan_tim_lain(self):
-        df = buat_df("jadwal_shift", [
-            {"id_manpower": "M003", "tanggal": dt.date(2026, 10, 5), "shift": "siang"},
-            {"id_manpower": "M002", "tanggal": dt.date(2026, 10, 5), "shift": "pagi"},        # tim TL2
-            {"id_manpower": "SIAPA", "tanggal": dt.date(2026, 10, 5), "shift": "pagi"}])      # tidak ada
-        hasil, peringatan = js.impor(self.repo, TL3, df)
-        self.assertEqual(hasil["disimpan"], 1)
-        self.assertEqual(len(peringatan), 2)
-        self.assertEqual({r["id_manpower"] for r in self.k.tabel("jadwal_shift")}, {"M003"})
+    def test_jam_toko_mengubah_skor_dan_temuannya_bisa_di_adjust(self):
+        js.simpan(self.repo, ADMIN, [jam("S2", "09:58", "10:00")])                          # M003: 09:55, 10:00, 10:01
+        self.unggah()
+        temuan = adj.temuan_untuk_adjust(self.repo, TL3, PERIODE, "M003", "absensi", "keterlambatan")
+        self.assertEqual([x["jenis_temuan"] for x in temuan], ["masuk_sebelum_jam_minimal", "terlambat"])
+        id_adj = adj.ajukan(self.repo, TL3, PERIODE, "M003", "absensi", "keterlambatan", 1, "lainnya", "buka toko", rincian=temuan[:1])
+        adj.setujui(self.repo, self.cfg, ADMIN, [id_adj])
+        a = next(x for x in self.k.tabel("adjustment") if x["id"] == id_adj)
+        self.assertEqual((a["jumlah_sebelum"], a["jumlah_sesudah"]), (2, 1))
 
-    def test_peringatan_jadwal_berubah_setelah_upload(self):
-        self.k.tabel("periode")[0]["upload_terakhir_at"] = "2026-10-01T00:00:00+00:00"
-        self.assertIsNone(js.perubahan_setelah_upload(self.repo, PERIODE))                 # belum ada jadwal
-        js.simpan(self.repo, TL3, [{"id_manpower": "M003", "tanggal": "2026-10-05", "shift": "siang"}])
-        self.assertIsNotNone(js.perubahan_setelah_upload(self.repo, PERIODE))              # jadwal lebih baru dari upload
-        self.k.tabel("periode")[0]["upload_terakhir_at"] = "2099-01-01T00:00:00+00:00"
-        self.assertIsNone(js.perubahan_setelah_upload(self.repo, PERIODE))                 # upload ulang sesudah jadwal
+    def test_peringatan_jam_berubah_setelah_upload(self):
+        p = self.k.tabel("periode")[0]
+        p["upload_terakhir_at"] = "2026-10-01T00:00:00+00:00"
+        self.assertIsNone(js.perubahan_setelah_upload(self.repo, PERIODE))
+        js.simpan(self.repo, ADMIN, [jam("S4", "07:00", "09:00")])
+        self.assertIsNotNone(js.perubahan_setelah_upload(self.repo, PERIODE))
+        p["upload_terakhir_at"] = "2099-01-01T00:00:00+00:00"
+        self.assertIsNone(js.perubahan_setelah_upload(self.repo, PERIODE))
 
-    def test_grid_dan_beda_grid(self):
-        js.simpan(self.repo, TL3, [{"id_manpower": "M003", "tanggal": "2026-10-05", "shift": "siang"}])
-        mp = js.daftar_manpower(self.repo, TL3)
-        grid = js.buat_grid(PERIODE, mp, js.ambil(self.repo, TL3, PERIODE))
-        self.assertEqual(len(grid.columns), 2 + 31)                                        # id, nama, 31 hari
-        self.assertEqual(grid.loc[0, "05 Sen"], "Siang")
-        baru = grid.copy()
-        baru.loc[0, "06 Sel"] = "Pagi"
-        baru.loc[0, "05 Sen"] = ""
-        beda = js.beda_grid(PERIODE, grid, baru)
-        self.assertEqual(sorted((b["tanggal"].day, b["shift"]) for b in beda), [(5, ""), (6, "pagi")])
+    def test_tabel_belum_dibuat_memberi_petunjuk_sql(self):
+        asli = self.repo.semua
 
-
-class TestJadwalMempengaruhiSkor(Lingkungan):
-    def hitung(self):
-        hasil, _ = upload_service.hitung_pratinjau(self.repo, self.cfg, file_unggahan(), PERIODE, alias_cfg=ALIAS_TES)
-        r = hasil.ringkasan
-        return r[(r.id_manpower == "M003") & (r.sub_komponen == "keterlambatan")].iloc[0]
-
-    def test_jadwal_dibaca_saat_perhitungan(self):
-        self.assertEqual(self.hitung().jumlah_salah, 0)                                    # tanpa jadwal: 09:55/10:00/10:01 hanya perlu penjelasan
-        js.simpan(self.repo, TL3, [{"id_manpower": "M003", "tanggal": f"2026-10-{n:02d}", "shift": "pagi"} for n in (5, 6, 7)])
-        self.assertEqual(self.hitung().jumlah_salah, 3)                                    # shift pagi: ketiganya melewati 09:00
-        js.simpan(self.repo, TL3, [{"id_manpower": "M003", "tanggal": f"2026-10-{n:02d}", "shift": "siang"} for n in (5, 6, 7)])
-        self.assertEqual(self.hitung().jumlah_salah, 0)                                    # shift siang: aman
+        def semua(tabel, *a, **k):
+            if tabel == "jam_toko":
+                raise RuntimeError("PGRST205 Could not find the table 'public.jam_toko' in the schema cache")
+            return asli(tabel, *a, **k)
+        self.repo.semua = semua
+        with self.assertRaisesRegex(GagalValidasi, "010_jam_toko.sql"):
+            self.unggah()
 
 
 if __name__ == "__main__":

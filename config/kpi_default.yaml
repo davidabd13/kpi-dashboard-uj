@@ -29,18 +29,13 @@ dasar_penyebut:
   expired: itinerary
 
 # Check-in pertama sebelum jam ini dicatat sebagai "jam masuk janggal" (hanya catatan, tidak mengurangi skor).
-# Jam normal MD 06:00-09:00; SPG tergantung shift (pagi 06:00-10:00 atau siang sekitar 14:00, atur batas per SPG).
+# Tidak berlaku untuk hari stay di toko yang rentang jamnya sudah diisi (menu Jadwal Shift).
 jam_masuk_janggal_sebelum: "06:00"
 
-# Standar jam masuk per shift. Terlambat bila check-in PERTAMA hari itu melewati "batas". Datang lebih awal tidak masalah.
-#   pagi / siang : sesuai jadwal shift yang diisi TL (menu Jadwal Shift)
-#   mobile       : aturan MD (juga dipakai MD, dan SPG yang hari itu punya 2 toko atau lebih)
-# SPG 1 toko tanpa jadwal: sampai batas pagi atau di rentang siang = normal; lewat batas siang = terlambat;
-# di antaranya hanya dicatat "perlu penjelasan".
+# Hari dengan 2 toko atau lebih (mobile): terlambat bila check-in PERTAMA melewati "batas".
+# Hari stay (1 toko) memakai rentang jam per toko yang diisi di menu Jadwal Shift.
 shift:
-  pagi:   {awal: "06:00", batas: "09:00"}
-  siang:  {awal: "13:00", batas: "14:30"}
-  mobile: {awal: "06:00", batas: "09:00"}
+  mobile: {batas: "09:00"}
 
 status:
   hadir: ["hadir", "h", "masuk"]

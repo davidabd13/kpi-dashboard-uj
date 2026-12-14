@@ -69,12 +69,6 @@ list_skp:
   min_dokumentasi: {header: ["Min Dokumentasi per Bulan", "Min Dokumentasi", "Min Dok"], tipe: angka}
   status:          {header: ["Status"]}
 
-jadwal_shift:
-  # Jadwal shift per SPG-MD per tanggal, diisi TL di menu Jadwal Shift (atau diunggah dari Excel).
-  id_manpower: {header: ["Nama SPG-MD", "SPG-MD", "Nama SPG MD", "ID Manpower", "Nama"], wajib: true, isi: true, huruf: besar}
-  tanggal:     {header: ["Tanggal", "Tgl"], tipe: tanggal, wajib: true, isi: true}
-  shift:       {header: ["Shift", "Jadwal"], wajib: true, isi: true, huruf: kecil, nilai_valid: ["pagi", "siang", "mobile", "libur"]}
-
 ref_pf_mandatory:
   # Toko mandatory price & facing PER SPG-MD (urutan kolom: nama, jabatan, area, id outlet, nama toko)
   id_manpower: {header: ["Nama SPG-MD", "SPG-MD", "Nama SPG MD", "ID Manpower", "ID MP", "Nama"], wajib: true, isi: true, huruf: besar}

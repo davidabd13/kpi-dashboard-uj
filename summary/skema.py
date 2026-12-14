@@ -19,7 +19,8 @@ KOLOM: dict[str, list[str]] = {
     "expired_date": ["id_manpower", "tanggal", "kode_toko", "sku", "tanggal_expired", "qty"],
     "list_skp": ["id_skp", "kode_toko", "account", "area", "id_manpower", "jenis_display",
                  "jumlah_titik", "tanggal_mulai", "tanggal_selesai", "min_dokumentasi", "status"],
-    "jadwal_shift": ["id_manpower", "tanggal", "shift"],
+    # --- rentang jam masuk per toko stay: dari database (menu Jadwal Shift), tidak diunggah ---
+    "jam_toko": ["kode_toko", "pagi_min", "pagi_max", "siang_min", "siang_max"],
     "ref_pf_mandatory": ["id_manpower", "jabatan", "area", "id_outlet", "kode_toko"],
     "ref_promo_wajib": ["nomor", "account", "promo", "mekanisme", "tgl_awal", "tgl_akhir", "produk", "brand",
                         "ukuran", "product_line"],
@@ -28,7 +29,7 @@ KOLOM: dict[str, list[str]] = {
 TIPE_VALID = ("MD MIX", "MD MOD", "SPG")
 
 JENIS_FILE = list(KOLOM)
-JENIS_TURUNAN = ["master_manpower", "absensi", "itinerary", "realisasi_visit"]
+JENIS_TURUNAN = ["master_manpower", "absensi", "itinerary", "realisasi_visit", "jam_toko"]
 JENIS_UPLOAD = [j for j in KOLOM if j not in JENIS_TURUNAN]
 
 # Judul tampilan tiap jenis file (untuk halaman Update Data)
@@ -43,7 +44,6 @@ JUDUL: dict[str, str] = {
     "promo_own": "Promo own",
     "expired_date": "Expired date",
     "list_skp": "List SKP",
-    "jadwal_shift": "Jadwal shift (diisi TL)",
     "ref_pf_mandatory": "Referensi toko mandatory price & facing (per SPG-MD)",
     "ref_promo_wajib": "Master jadwal promo (per account & tanggal)",
 }

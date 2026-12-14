@@ -5,14 +5,16 @@ import streamlit as st
 from core import auth, sesi
 from services import alasan_service, konfigurasi, pengguna_service
 from services.galat import GagalValidasi, TidakBerwenang
+from summary.absensi import batas_mobile
 from summary.laporan import DAFTAR_TIM
+from summary.util import ke_jam
 from ui import tema
 from ui.tema import K
 
 u = auth.wajib_peran("admin")
 tema.header("Pengaturan", "Bobot, aturan skor, kategori, dan pengguna", "⚙️")
 cfg = sesi.cfg()
-tab_bobot, tab_aturan, tab_shift, tab_tim, tab_kat, tab_alasan, tab_user = st.tabs(["⚖️ Bobot", "📏 Aturan skor", "🕘 Standar shift", "🗺️ Tim & Area", "🏷️ Kategori skor", "📝 Alasan adjustment", "👤 Pengguna"])
+tab_bobot, tab_aturan, tab_shift, tab_tim, tab_kat, tab_alasan, tab_user = st.tabs(["⚖️ Bobot", "📏 Aturan skor", "🕘 Jam masuk mobile", "🗺️ Tim & Area", "🏷️ Kategori skor", "📝 Alasan adjustment", "👤 Pengguna"])
 
 LABEL_BOBOT = {"absensi_keterlambatan": "Absensi: Keterlambatan", "absensi_izin": "Absensi: Izin/ketidakhadiran",
                "price_facing_kelengkapan": "Price & Facing: Kelengkapan", "price_facing_akurasi": "Price & Facing: Akurasi",
@@ -54,24 +56,16 @@ with tab_aturan:
         st.success("Aturan disimpan.")
 
 with tab_shift:
-    from summary.absensi import standar_shift
-    from summary.util import ke_jam
-    st.caption("Terlambat bila check-in PERTAMA hari itu melewati batas. Datang lebih awal tidak masalah. "
-               "Rentang siang dipakai untuk SPG 1 toko yang belum punya jadwal shift.")
-    std = standar_shift(cfg)
-    baru_shift = {}
-    for nama, judul in (("pagi", "Shift pagi"), ("siang", "Shift siang"), ("mobile", "Mobile / aturan MD")):
-        c1, c2 = st.columns(2)
-        awal_t = c1.text_input(f"{judul}: mulai (HH:MM)", f"{std[nama]['awal']:%H:%M}", key=f"sh_awal_{nama}")
-        batas_t = c2.text_input(f"{judul}: batas terlambat (HH:MM)", f"{std[nama]['batas']:%H:%M}", key=f"sh_batas_{nama}")
-        baru_shift[nama] = {"awal": awal_t, "batas": batas_t}
-    if st.button("Simpan standar shift", type="primary"):
-        if any(ke_jam(v) is None for d_ in baru_shift.values() for v in d_.values()):
+    st.caption("Berlaku untuk hari dengan 2 toko atau lebih: terlambat bila check-in PERTAMA hari itu melewati batas ini. "
+               "Hari stay (1 toko) memakai jam masing-masing toko di menu Jadwal Shift.")
+    batas_t = st.text_input("Batas terlambat mobile (HH:MM)", f"{batas_mobile(cfg):%H:%M}", key="sh_batas_mobile")
+    if st.button("Simpan batas mobile", type="primary"):
+        if ke_jam(batas_t) is None:
             st.error("Format jam harus HH:MM, contoh 09:00")
         else:
-            konfigurasi.simpan_pengaturan(sesi.repo(), u, "shift", "semua", {n: {k_: f"{ke_jam(v):%H:%M}" for k_, v in d_.items()} for n, d_ in baru_shift.items()})
+            konfigurasi.simpan_pengaturan(sesi.repo(), u, "shift", "semua", {"mobile": {"batas": f"{ke_jam(batas_t):%H:%M}"}})
             sesi.muat_ulang()
-            st.success("Standar shift disimpan. Berlaku pada perhitungan berikutnya (unggah ulang laporan call).")
+            st.success("Batas mobile disimpan. Berlaku setelah laporan call diunggah ulang.")
 
 with tab_tim:
     st.caption("Tim diambil dari kolom Regional laporan call (Jakarta 1, Jakarta 2, Outer Island East/West). Bila ada area yang timnya berbeda "

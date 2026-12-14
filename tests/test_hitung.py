@@ -57,11 +57,9 @@ class TestHitungPeriode(unittest.TestCase):
         self.assertAlmostEqual(s.loc["M002", "skor_sistem"], 20.625, places=2)     # (9+7.5) x 100/80
         self.assertAlmostEqual(self.r[(self.r.id_manpower == "M002") & self.r.berlaku].bobot.sum(), 100.0, places=2)
 
-    def test_spg_satu_toko_tanpa_jadwal_di_antara_rentang_hanya_perlu_penjelasan(self):
-        a = self.baris("M003", "absensi", "keterlambatan")
-        self.assertEqual(a.jumlah_salah, 0)                                      # 09:55 / 10:00 / 10:01 bukan pagi dan bukan siang
-        det = self.h.detail[(self.h.detail.id_manpower == "M003") & (self.h.detail.jenis_temuan == "jam_masuk_perlu_penjelasan")]
-        self.assertEqual(len(det), 3)
+    def test_jam_toko_stay_dipakai(self):
+        self.assertEqual(self.baris("M003", "absensi", "keterlambatan").jumlah_salah, 0)   # 09:55-10:01 di dalam rentang S2
+        self.assertEqual(set(self.h.toko_stay["kode_toko"]), {"S1", "S2", "S3", "S4"})
 
     def test_detail_temuan(self):
         det = self.h.detail

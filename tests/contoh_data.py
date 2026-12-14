@@ -5,6 +5,8 @@ from summary.config import muat_default
 from summary.skema import buat_df
 
 PERIODE = "2026-10"
+JAM_TOKO_TES = [{"kode_toko": t_, "pagi_min": "06:00", "pagi_max": "11:00" if t_ == "S2" else "09:00", "siang_min": None, "siang_max": None}
+                for t_ in ("S1", "S2", "S3", "S4")]
 
 
 def d(n):
@@ -84,7 +86,8 @@ def data_contoh() -> dict:
         {"account": "ALFA", "promo": "P1"}, {"account": "ALFA", "promo": "P2"}, {"account": "IDM", "promo": "P3"}])
     return {"master_manpower": master, "absensi": absensi, "itinerary": itinerary, "realisasi_visit": visit,
             "price_facing": pf, "dokumentasi_sewa": dok, "promo_own": promo, "expired_date": expired,
-            "list_skp": skp, "ref_pf_mandatory": ref_pf, "ref_promo_wajib": ref_promo}
+            "list_skp": skp, "ref_pf_mandatory": ref_pf, "ref_promo_wajib": ref_promo,
+            "jam_toko": buat_df("jam_toko", JAM_TOKO_TES)}
 
 
 def cfg():

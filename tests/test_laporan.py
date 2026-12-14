@@ -97,9 +97,9 @@ class TestIntegrasiHitung(unittest.TestCase):
         rows += [{"tanggal": d(2), "nama": "Ani", "toko": "T1", "actual_call": 1, "check_in": t(14, 0)},
                  {"tanggal": d(2), "nama": "Ani", "toko": "T2", "actual_call": 1, "check_in": t(8, 55)}]
         # hari 2: check-in pertama 09:30 -> terlambat
-        rows += [{"tanggal": d(3), "nama": "Ani", "toko": "T1", "actual_call": 1, "check_in": t(9, 30)}]
+        rows += [{"tanggal": d(3), "nama": "Ani", "toko": tk, "actual_call": 1, "check_in": t(9, 30)} for tk in ("T1", "T2")]
         # hari 3: persis 09:00:00 -> tidak terlambat
-        rows += [{"tanggal": d(4), "nama": "Ani", "toko": "T1", "actual_call": 1, "check_in": t(9, 0, 0)}]
+        rows += [{"tanggal": d(4), "nama": "Ani", "toko": tk, "actual_call": 1, "check_in": t(9, 0, 0)} for tk in ("T1", "T2")]
         h = self.jalankan(rows)
         a = self.baris(h, "ANI", "absensi", "keterlambatan")
         self.assertEqual((a.jumlah_seharusnya, a.jumlah_salah), (3, 1))

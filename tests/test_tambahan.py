@@ -12,7 +12,7 @@ from summary.config import muat_default, muat_mapping
 from summary.hitung import hitung_periode
 from summary.laporan import turunkan
 from summary.skema import buat_df
-from tests.contoh_data import ALIAS_TES, PERIODE, cfg as buat_cfg, file_unggahan
+from tests.contoh_data import ALIAS_TES, JAM_TOKO_TES, PERIODE, cfg as buat_cfg, file_unggahan
 from tests.fake_supabase import FakeKlien
 from tests.test_laporan import ALIAS, P, d, lap, t
 
@@ -22,11 +22,11 @@ TL2 = {"id": "tl2", "nama": "Budi Santoso", "peran": "tl"}
 TL3 = {"id": "tl3", "nama": "TL Outer Island", "peran": "tl"}
 
 
-def jalankan(rows, extra=None, cfg=None, jadwal=None):
+def jalankan(rows, extra=None, cfg=None, jam_toko=None):
     turunan, _ = turunkan(lap(rows), ALIAS)
-    if jadwal:                                              # {(nama, tanggal): shift}
-        extra = {**(extra or {}), "jadwal_shift": buat_df("jadwal_shift", [
-            {"id_manpower": n, "tanggal": tg, "shift": sh} for (n, tg), sh in jadwal.items()])}
+    if jam_toko:                                            # {toko: (pagi_min, pagi_max, siang_min, siang_max)}
+        extra = {**(extra or {}), "jam_toko": buat_df("jam_toko", [
+            dict(zip(("kode_toko", "pagi_min", "pagi_max", "siang_min", "siang_max"), (tk, *jam))) for tk, jam in jam_toko.items()])}
     return hitung_periode({**turunan, **(extra or {})}, P, cfg or muat_default())
 
 
@@ -81,6 +81,7 @@ class Lingkungan(unittest.TestCase):
         self.k.tabel("kategori_alasan").extend([
             {"kode": "sakit_izin_dokumen", "nama": "Sakit/izin berdokumen", "wajib_bukti": True, "aktif": True, "urutan": 1},
             {"kode": "lainnya", "nama": "Lainnya", "wajib_bukti": False, "aktif": True, "urutan": 2}])
+        self.k.tabel("jam_toko").extend(dict(r) for r in JAM_TOKO_TES)
         hasil, tl_map = upload_service.hitung_pratinjau(self.repo, self.cfg, file_unggahan(), PERIODE, alias_cfg=ALIAS_TES)
         upload_service.simpan(self.repo, self.cfg, ADMIN, PERIODE, hasil, tl_map, [])
 
@@ -93,7 +94,8 @@ class TestIsolasiTL(Lingkungan):
         for tl, milik in ((TL1, {"M001"}), (TL2, {"M002"}), (TL3, {"M003"})):
             self.assertEqual(set(ds.manpower_tim(self.repo, PERIODE, tl)["id_manpower"]), milik)
             self.assertEqual(set(ds.tabel_skor(self.repo, PERIODE, tl)["id_manpower"]), milik)
-            self.assertEqual(set(ds.detail_scope(self.repo, PERIODE, tl)["id_manpower"]) - milik, set())
+            temuan = ds.detail_scope(self.repo, PERIODE, tl)
+            self.assertEqual(set(temuan["id_manpower"]) - milik if len(temuan) else set(), set())
             self.assertEqual(set(an.kesalahan_long(self.repo, self.cfg, PERIODE, tl)["id_manpower"]), milik)
             semua = ds.daftar_adjustment(self.repo, tl)
             self.assertEqual(set(semua["id_manpower"]) - milik if len(semua) else set(), set())
@@ -119,11 +121,7 @@ class TestIsolasiTL(Lingkungan):
         with self.assertRaises(TidakBerwenang):
             adj.batalkan(self.repo, self.cfg, TL1, id2, "iseng")
         with self.assertRaises(TidakBerwenang):
-            jadwal_service.simpan(self.repo, TL1, [{"id_manpower": "M003", "tanggal": "2026-10-05", "shift": "siang"}])   # SPG milik TL3
-        jadwal_service.simpan(self.repo, TL3, [{"id_manpower": "M003", "tanggal": "2026-10-05", "shift": "siang"}])
-        self.assertEqual(self.k.tabel("jadwal_shift")[0]["shift"], "siang")
-        self.assertEqual(len(jadwal_service.daftar_manpower(self.repo, TL1)), 0)
-        self.assertEqual(set(jadwal_service.daftar_manpower(self.repo, TL3)["id_manpower"]), {"M003"})
+            jadwal_service.simpan(self.repo, TL2, [{"kode_toko": "S4", "pagi_min": "07:00", "pagi_max": "09:00"}])      # toko tim TL1
 
     def test_peran_tidak_dikenal_ditolak(self):
         manpower = {"id": "x", "nama": "X", "peran": "manpower"}

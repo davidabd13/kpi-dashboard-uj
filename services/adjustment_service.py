@@ -33,9 +33,9 @@ def kapasitas(rows: list[dict], komponen: str, sub: str, sudah_diajukan: int = 0
 
 
 # Jenis temuan yang dapat dikoreksi satu per satu (tiap temuan = 1 jumlah). Akurasi price & facing memakai jumlah.
-# 'jam_masuk_janggal' hanya catatan, tidak bisa di-adjust.
+# 'jam_masuk_janggal' dan 'jam_toko_belum_diisi' hanya catatan, tidak bisa di-adjust.
 JENIS_PER_SUB = {
-    ("absensi", "keterlambatan"): {"terlambat"},
+    ("absensi", "keterlambatan"): {"terlambat", "masuk_sebelum_jam_minimal"},
     ("absensi", "izin"): {"alpha", "izin_tanpa_keterangan", "tanpa_info_itinerary"},
     ("price_facing", "kelengkapan"): {"toko_tidak_diinput"},
     ("dokumentasi", "total"): {"dokumentasi_belum"},

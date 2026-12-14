@@ -39,4 +39,4 @@ if periode and df is not None:
         kes = sesi.kesalahan(periode, u)
         ui_kesalahan.tampilkan(kes[kes["id_manpower"].isin(df["id_manpower"])], periode, sesi.detail_scope(periode, u))
 st.write("")
-st.info("Standar jam masuk mengikuti **jadwal shift** harian. Atur di menu **Jadwal Shift**; tanpa jadwal berlaku aturan bawaan.")
+st.info("Jam masuk untuk hari stay (1 toko) mengikuti rentang jam tiap toko. Atur di menu **Jadwal Shift**.")

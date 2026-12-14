@@ -1,6 +1,5 @@
 import unittest
 
-from services import jadwal_service as js
 from services import laporan_service
 from services import konfigurasi
 from services.galat import GagalValidasi
@@ -62,9 +61,6 @@ class TestTimLayanan(Lingkungan):
         self.assertEqual(set(west["skor"]["id_manpower"]), {"M002"})
         with self.assertRaises(GagalValidasi):
             laporan_service.kumpulkan(self.repo, self.cfg, PERIODE, TL3, tim="Tim Lain")
-
-    def test_filter_tim_pada_jadwal(self):
-        self.assertEqual(set(js.daftar_manpower(self.repo, ADMIN, termasuk_md=True, tim=["Outer Island West"])["id_manpower"]), {"M002"})
 
     def test_pemetaan_area_tersimpan_di_konfigurasi(self):
         konfigurasi.simpan_pengaturan(self.repo, ADMIN, "peta_area", "semua", {"Depok": "Jakarta 1"})
