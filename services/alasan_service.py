@@ -17,7 +17,7 @@ def _slug(nama: str) -> str:
 
 
 def simpan_alasan(repo, admin: dict, baris: list[dict]) -> int:
-    """baris: [{kode (boleh kosong untuk baru), nama, wajib_bukti, aktif, urutan}]. Alasan tidak dihapus (sudah dipakai
+    """baris: [{kode (boleh kosong untuk baru), nama, aktif, urutan}]. Link bukti tidak wajib untuk alasan apa pun. Alasan tidak dihapus (sudah dipakai
     pengajuan); nonaktifkan saja agar hilang dari dropdown TL."""
     wajib_admin(admin)
     lama = {b["kode"]: b for b in repo.semua("kategori_alasan")}
@@ -36,7 +36,7 @@ def simpan_alasan(repo, admin: dict, baris: list[dict]) -> int:
         jenis = str(b.get("jenis_absen") or "").strip().upper() or None
         if jenis not in (None, "SKD", "S", "I"):
             raise GagalValidasi(f"Jenis absen '{jenis}' tidak dikenal. Pilihan: SKD, S, I (atau kosong)")
-        hasil.append({"kode": kode, "nama": nama, "wajib_bukti": bool(b.get("wajib_bukti")),
+        hasil.append({"kode": kode, "nama": nama, "wajib_bukti": False,
                       "aktif": bool(b.get("aktif", True)), "urutan": int(b.get("urutan") or i), "jenis_absen": jenis})
     if not hasil:
         raise GagalValidasi("Minimal harus ada satu alasan")
@@ -44,6 +44,6 @@ def simpan_alasan(repo, admin: dict, baris: list[dict]) -> int:
         raise GagalValidasi("Minimal satu alasan harus aktif agar TL bisa memilih")
     repo.upsert("kategori_alasan", hasil, "kode")
     catat_audit(repo, admin, "ubah_alasan_adjustment", "kategori_alasan", None,
-                sebelum=[{k: lama[h["kode"]].get(k) for k in ("kode", "nama", "wajib_bukti", "aktif")} for h in hasil if h["kode"] in lama],
+                sebelum=[{k: lama[h["kode"]].get(k) for k in ("kode", "nama", "aktif")} for h in hasil if h["kode"] in lama],
                 sesudah=hasil)
     return len(hasil)

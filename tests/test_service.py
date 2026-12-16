@@ -59,8 +59,8 @@ class TestService(unittest.TestCase):
     def test_validasi_pengajuan(self):
         with self.assertRaises(TidakBerwenang):
             adj.ajukan(self.repo, TL1, PERIODE, "M002", "absensi", "keterlambatan", 1, "lainnya", "x")
-        with self.assertRaises(GagalValidasi):   # kategori wajib bukti tanpa link
-            adj.ajukan(self.repo, TL2, PERIODE, "M002", "absensi", "keterlambatan", 1, "sakit_izin_dokumen", "sakit")
+        id_tanpa_link = adj.ajukan(self.repo, TL2, PERIODE, "M002", "absensi", "keterlambatan", 1, "sakit_izin_dokumen", "sakit")
+        self.assertIsNone(next(a for a in self.k.tabel("adjustment") if a["id"] == id_tanpa_link)["link_bukti"])   # link bukti tidak wajib
         with self.assertRaises(GagalValidasi):   # melebihi temuan (5 terlambat)
             adj.ajukan(self.repo, TL2, PERIODE, "M002", "absensi", "keterlambatan", 6, "lainnya", "x")
         with self.assertRaises(GagalValidasi):   # dokumentasi tidak berlaku untuk M002

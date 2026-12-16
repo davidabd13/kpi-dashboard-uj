@@ -87,8 +87,6 @@ def ajukan(repo, user: dict, periode: str, id_manpower: str, komponen: str, sub:
         raise GagalValidasi("Kategori alasan tidak dikenal atau sudah dinonaktifkan")
     if not (keterangan or "").strip():
         raise GagalValidasi("Keterangan wajib diisi")
-    if kat[0]["wajib_bukti"] and not (link_bukti or "").strip():
-        raise GagalValidasi(f"Kategori '{kat[0]['nama']}' wajib melampirkan link bukti")
 
     aktif = repo.semua("adjustment", eq={"periode_id": periode, "id_manpower": id_manpower,
                                          "komponen": komponen, "sub_komponen": sub})

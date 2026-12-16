@@ -133,16 +133,15 @@ with tab_alasan:
                "(teks bebas). Alasan tidak dihapus agar riwayat tetap utuh; nonaktifkan saja bila tidak dipakai.")
     alasan = pd.DataFrame(alasan_service.daftar_alasan(sesi.repo()))
     if alasan.empty:
-        alasan = pd.DataFrame(columns=["kode", "nama", "wajib_bukti", "aktif", "urutan"])
+        alasan = pd.DataFrame(columns=["kode", "nama", "aktif", "urutan"])
     if "jenis_absen" not in alasan.columns:
         alasan["jenis_absen"] = None
     alasan["jenis_absen"] = alasan["jenis_absen"].fillna("")
-    edit_alasan = st.data_editor(alasan[["kode", "nama", "jenis_absen", "wajib_bukti", "aktif", "urutan"]], num_rows="dynamic", hide_index=True,
+    edit_alasan = st.data_editor(alasan[["kode", "nama", "jenis_absen", "aktif", "urutan"]], num_rows="dynamic", hide_index=True,
                                  use_container_width=True, disabled=["kode"], key="editor_alasan",
                                  column_config={"kode": "Kode (otomatis)", "nama": "Nama alasan",
                                                 "jenis_absen": st.column_config.SelectboxColumn("Jenis absen (untuk PPT)", options=["", "SKD", "S", "I"],
                                                                                               help="SKD = sakit dengan surat dokter, S = sakit tanpa SKD, I = izin. Kosongkan bila bukan alasan absen."),
-                                                "wajib_bukti": st.column_config.CheckboxColumn("Wajib link bukti"),
                                                 "aktif": st.column_config.CheckboxColumn("Aktif"),
                                                 "urutan": st.column_config.NumberColumn("Urutan", min_value=1, step=1)})
     if st.button("Simpan alasan", type="primary"):

@@ -56,9 +56,9 @@ with tab_ajukan:
                         koreksi = len(pilih)
                     else:
                         koreksi = st.number_input("Jumlah yang dikoreksi", min_value=1, max_value=int(opsi[kunci][1]), value=1, step=1)
-                    kode = st.selectbox("Alasan", list(kategori), format_func=lambda c: kategori[c]["nama"] + (" (wajib bukti)" if kategori[c]["wajib_bukti"] else ""))
+                    kode = st.selectbox("Alasan", list(kategori), format_func=lambda c: kategori[c]["nama"])
                     ket = st.text_area("Keterangan (tulis alasan secara singkat)")
-                    link = st.text_input("Link bukti (Drive/foto/dokumen)")
+                    link = st.text_input("Link bukti (opsional)")
                     kirim = st.form_submit_button("Ajukan", type="primary")
                 if kirim:
                     try:
