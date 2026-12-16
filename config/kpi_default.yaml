@@ -47,6 +47,16 @@ status:
 # Status input promo yang dianggap BELUM input. Kosong/lainnya dianggap sudah.
 status_input_belum: ["belum", "belum input", "tidak", "no", "n", "0", "false", "kosong"]
 
+# Tanda SP per bulan: SP bila pelanggaran (setelah adjustment) LEBIH DARI batas. hangus = nilai komponen itu menjadi 0.
+# Izin/tanpa keterangan tidak memicu SP. Diatur admin di Pengaturan > Aturan skor.
+sp:
+  absensi_keterlambatan:    {aktif: true, batas: 3,  hangus: false}
+  price_facing_kelengkapan: {aktif: true, batas: 0,  hangus: false}
+  price_facing_akurasi:     {aktif: true, batas: 50, hangus: false}
+  dokumentasi:              {aktif: true, batas: 0,  hangus: false}
+  promo:                    {aktif: true, batas: 2,  hangus: true}
+  expired:                  {aktif: true, batas: 0,  hangus: false}
+
 kategori_skor:
   - {min: 90, nama: "Sangat baik"}
   - {min: 80, nama: "Baik"}

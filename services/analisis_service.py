@@ -5,6 +5,7 @@ import pandas as pd
 
 from services import data_service as ds
 from summary.adjustment_calc import KOMPONEN_KOREKSI_SALAH, terapkan_adjustment
+from summary import sp
 from summary.config import konfigurasi_untuk
 
 LABEL = {
@@ -17,14 +18,12 @@ LABEL = {
     ("expired", "total"): "Expired belum diinput",
 }
 URUTAN_LABEL = list(LABEL.values())
-KOLOM_LONG = ["id_manpower", "nama", "tipe", "tl_nama", "label", "seharusnya", "kurang_sistem", "kurang_akhir", "berlaku"]
+KOLOM_LONG = ["id_manpower", "nama", "tipe", "tl_nama", "label", "seharusnya", "kurang_sistem", "kurang_akhir", "berlaku", "sp", "sp_teks"]
 
 
 def kurang(r: dict) -> float:
     """Jumlah kekurangan/kesalahan satu baris ringkasan."""
-    if (r["komponen"], r["sub_komponen"]) in KOMPONEN_KOREKSI_SALAH:
-        return float(r["jumlah_salah"] or 0)
-    return max(0.0, float(r["jumlah_seharusnya"] or 0) - float(r["jumlah_terinput"] or 0))
+    return sp.pelanggaran(r["komponen"], r["sub_komponen"], r["jumlah_seharusnya"], r["jumlah_terinput"], r["jumlah_salah"])
 
 
 def kesalahan_long(repo, cfg: dict, periode: str, user: dict) -> pd.DataFrame:
@@ -44,7 +43,9 @@ def kesalahan_long(repo, cfg: dict, periode: str, user: dict) -> pd.DataFrame:
             adjs.setdefault(a["id_manpower"], []).append(a)
     hasil = []
     for idm, m in info.items():
-        akhir, _, _ = terapkan_adjustment(rows.get(idm, []), adjs.get(idm, []), konfigurasi_untuk(cfg, m["tipe"]))
+        cfg_tipe = konfigurasi_untuk(cfg, m["tipe"])
+        akhir, _, _ = terapkan_adjustment(rows.get(idm, []), adjs.get(idm, []), cfg_tipe)
+        langgar = {(x["komponen"], x["sub_komponen"]): x for x in sp.daftar(akhir, cfg_tipe)}
         akhir = {(x["komponen"], x["sub_komponen"]): x for x in akhir}
         for r in rows.get(idm, []):
             kunci = (r["komponen"], r["sub_komponen"])
@@ -53,7 +54,8 @@ def kesalahan_long(repo, cfg: dict, periode: str, user: dict) -> pd.DataFrame:
             hasil.append({"id_manpower": idm, "nama": m["nama"], "tipe": m["tipe"],
                           "tl_nama": nama_tl.get(m.get("tl_id"), "-"), "label": LABEL[kunci],
                           "seharusnya": float(r["jumlah_seharusnya"] or 0), "kurang_sistem": kurang(r),
-                          "kurang_akhir": kurang(akhir[kunci]), "berlaku": bool(r["berlaku"])})
+                          "kurang_akhir": kurang(akhir[kunci]), "berlaku": bool(r["berlaku"]),
+                          "sp": kunci in langgar, "sp_teks": sp.teks([langgar[kunci]]) if kunci in langgar else ""})
     return pd.DataFrame(hasil, columns=KOLOM_LONG)
 
 
@@ -83,3 +85,21 @@ def per_manpower(df: pd.DataFrame) -> pd.DataFrame:
     w["Total"] = w[kolom].sum(axis=1, skipna=True)
     return w.sort_values(["Total", "nama"], ascending=[False, True]).reset_index(drop=True)[
         ["id_manpower", "nama", "tipe", "tl_nama", *kolom, "Total"]]
+
+
+def tanda_sp(df: pd.DataFrame) -> pd.DataFrame:
+    """Satu baris per manpower: sp (True/False) dan sp_teks (komponen yang dilanggar, jumlah, batas)."""
+    if df.empty:
+        return pd.DataFrame(columns=["id_manpower", "sp", "sp_teks"])
+    g = df.groupby("id_manpower", sort=False)
+    return pd.DataFrame({"sp": g["sp"].any(), "sp_teks": g["sp_teks"].agg(lambda s: "; ".join(x for x in s if x))}).reset_index()
+
+
+def dengan_sp(skor: pd.DataFrame, kes: pd.DataFrame) -> pd.DataFrame:
+    """Tambahkan kolom sp, sp_label ("SP" / "-"), dan sp_teks ke tabel per manpower."""
+    t = tanda_sp(kes)
+    hasil = skor.drop(columns=[c for c in ("sp", "sp_teks", "sp_label") if c in skor.columns]).merge(t, on="id_manpower", how="left")
+    hasil["sp"] = hasil["sp"].astype("boolean").fillna(False).astype(bool)
+    hasil["sp_teks"] = hasil["sp_teks"].fillna("")
+    hasil["sp_label"] = hasil["sp"].map({True: "SP", False: "-"})
+    return hasil

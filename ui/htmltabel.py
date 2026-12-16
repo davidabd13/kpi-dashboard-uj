@@ -12,7 +12,7 @@ import pandas as pd
 
 KATEGORI_WARNA = {"Sangat baik": "hijau", "Baik": "biru", "Cukup": "kuning", "Perlu pembinaan": "merah"}
 STATUS_WARNA = {"diajukan": "kuning", "disetujui": "hijau", "ditolak": "merah", "dibatalkan": "abu",
-                "terbuka": "hijau", "closing": "abu", "OK": "hijau", "Ada error": "merah"}
+                "terbuka": "hijau", "closing": "abu", "OK": "hijau", "Ada error": "merah", "SP": "merah", "-": "abu"}
 
 
 def K(key: str, judul: str, tipe: str = "teks", **opsi) -> dict:

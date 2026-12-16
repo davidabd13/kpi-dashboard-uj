@@ -37,6 +37,7 @@ def kumpulkan(repo, cfg: dict, periode: str, user: dict, tl_id: str | None = Non
     skor = skor[skor["id_manpower"].isin(ids)]
     kes = an.kesalahan_long(repo, cfg, periode, user)
     kes = kes[kes["id_manpower"].isin(ids)]
+    skor = an.dengan_sp(skor, kes)
     detail = ds.detail_scope(repo, periode, user)
     if len(detail):
         detail = detail[detail["id_manpower"].isin(ids)]

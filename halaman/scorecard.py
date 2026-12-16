@@ -5,6 +5,7 @@ from core import auth, sesi
 from services.skor_service import total_sistem
 from summary.adjustment_calc import terapkan_adjustment
 from summary.config import konfigurasi_untuk
+from summary import sp
 from summary.scoring import kategori
 from ui import ingat, tema
 from ui.komponen import fmt, label_manpower, nama_komponen, pilih_periode, ringkas_rincian, teks_ringkas
@@ -38,6 +39,7 @@ cfg_tipe = konfigurasi_untuk(sesi.cfg(), info["tipe"])
 rows_akhir, skor_akhir, _ = terapkan_adjustment(rows, adjs, cfg_tipe)
 skor_sistem = total_sistem(rows)
 kat = kategori(skor_akhir, cfg_tipe)
+langgar = sp.daftar(rows_akhir, cfg_tipe)
 
 st.write("")
 tema.baris_kartu([
@@ -48,6 +50,9 @@ tema.baris_kartu([
     tema.kartu("Kategori", tema.badge(kat), info["nama"], html_nilai=True, ikon="🏅"),
 ])
 st.write("")
+if langgar:
+    st.warning("🚩 SP bulan ini: " + sp.teks(langgar) + ". Dihitung setelah adjustment yang disetujui.")
+    st.write("")
 
 akhir = {(r["komponen"], r["sub_komponen"]): r for r in rows_akhir}
 with tema.panel("Skor per Komponen", "📑"):

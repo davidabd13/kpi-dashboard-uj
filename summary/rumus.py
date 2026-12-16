@@ -1,6 +1,8 @@
 """Rumus skor satu baris komponen. Dipakai perhitungan sistem DAN hitung ulang adjustment."""
 from __future__ import annotations
 
+from . import sp
+
 KUNCI_BOBOT = {
     ("absensi", "keterlambatan"): "absensi_keterlambatan",
     ("absensi", "izin"): "absensi_izin",
@@ -45,6 +47,9 @@ def hitung_baris(komponen: str, sub: str, seharusnya: float, terinput: float,
         skor = bobot * pencapaian(rasio, a["batas_pencapaian_penuh"])
 
     aktif = bool(berlaku) and bobot > 0
+    a = sp.aturan(cfg, komponen, sub)
+    if a and a.get("hangus") and sp.kena(cfg, komponen, sub, sp.pelanggaran(komponen, sub, seharusnya, terinput, salah)):
+        skor = 0.0                                     # SP dengan nilai hangus (bawaan: promo melewati toleransi)
     return {
         "komponen": komponen, "sub_komponen": sub,
         "jumlah_seharusnya": seharusnya, "jumlah_terinput": terinput, "jumlah_salah": salah,

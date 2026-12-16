@@ -175,6 +175,17 @@ def hitung_periode(data: dict[str, pd.DataFrame], periode: str, cfg: dict) -> Ha
                           "tl": m.tl, "tim": teks(m.tim) or teks(m.tl), "area": m.area, "skor_sistem": round(total, 2), "skor_akhir": round(total, 2),
                           "kategori": scoring.kategori(total, cfg_mp)})
 
+    rs = pd.DataFrame(baris_semua)
+    if len(rs):
+        dikunjungi = set(d["realisasi_visit"]["id_manpower"])
+        for komp, judul, sebab in (("promo", "promo", "toko tidak terpetakan ke account di jadwal promo, atau jadwal promo tidak mencakup tanggal kunjungan"),
+                                   ("dokumentasi", "dokumentasi sewa", "tidak ada SKP aktif di toko yang dikunjungi")):
+            if not ada.get("promo_own" if komp == "promo" else "dokumentasi_sewa"):
+                continue
+            nol = sorted(set(rs[(rs.komponen == komp) & ~rs.berlaku.astype(bool)].id_manpower) & dikunjungi)
+            if nol:
+                peringatan.append(f"{len(nol)} manpower punya kunjungan tetapi tidak punya target {judul} ({sebab}); komponen itu tidak "
+                                  f"dinilai dan tidak memicu SP. Periksa bila seharusnya ada (contoh: {', '.join(nol[:3])})")
     if peringatan_pf:
         total = sum(x[1] for x in peringatan_pf)
         contoh = "; ".join(f"{n}: '{t}'" for n, _, _, t in peringatan_pf[:2])

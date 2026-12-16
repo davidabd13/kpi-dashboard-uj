@@ -5,6 +5,7 @@ import streamlit as st
 from core import auth, sesi
 from services import alasan_service, konfigurasi, pengguna_service
 from services.galat import GagalValidasi, TidakBerwenang
+from summary import sp as sp_mod
 from summary.absensi import batas_mobile
 from summary.laporan import DAFTAR_TIM
 from summary.util import ke_jam
@@ -54,6 +55,24 @@ with tab_aturan:
             **cfg["proses"], "batas_adjustment_hari": int(h)})
         sesi.muat_ulang()
         st.success("Aturan disimpan.")
+
+    st.divider()
+    st.markdown("**Batas SP (Surat Peringatan) per bulan**")
+    st.caption("SP bila pelanggaran setelah adjustment LEBIH DARI batas. Batas 0 = satu pelanggaran saja langsung SP. "
+               "\"Nilai hangus\" = nilai komponen itu menjadi 0 bulan itu; tanpa centang, SP hanya tanda. Tanpa keterangan tidak memicu SP.")
+    baru_sp = {}
+    for kunci_sp, (kunci_cfg, nama_sp, satuan) in sp_mod.ATURAN.items():
+        a_sp = sp_mod.aturan({**cfg, "sp": {k: {**v, "aktif": True} for k, v in (cfg.get("sp") or {}).items()}}, *kunci_sp)
+        aktif_awal = (cfg.get("sp") or {}).get(kunci_cfg, {}).get("aktif", True)
+        c1, c2, c3 = st.columns([2, 1, 1])
+        aktif_sp = c1.checkbox(f"{nama_sp}" + (f" ({satuan})" if satuan else ""), value=bool(aktif_awal), key=f"sp_aktif_{kunci_cfg}")
+        batas_sp = c2.number_input("Batas", 0, 10000, int(a_sp["batas"]), key=f"sp_batas_{kunci_cfg}", label_visibility="collapsed")
+        hangus_sp = c3.checkbox("Nilai hangus", value=bool(a_sp["hangus"]), key=f"sp_hangus_{kunci_cfg}")
+        baru_sp[kunci_cfg] = {"aktif": aktif_sp, "batas": int(batas_sp), "hangus": hangus_sp}
+    if st.button("Simpan batas SP", type="primary"):
+        konfigurasi.simpan_pengaturan(sesi.repo(), u, "sp", "semua", baru_sp)
+        sesi.muat_ulang()
+        st.success("Batas SP disimpan. Tanda SP langsung mengikuti; nilai hangus berlaku setelah laporan diunggah ulang atau adjustment diputuskan.")
 
 with tab_shift:
     st.caption("Berlaku untuk hari dengan 2 toko atau lebih: terlambat bila check-in PERTAMA hari itu melewati batas ini. "

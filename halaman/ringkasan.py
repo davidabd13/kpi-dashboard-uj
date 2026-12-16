@@ -2,6 +2,7 @@
 import streamlit as st
 
 from core import auth, sesi
+from services import analisis_service as an
 from ui import ingat, tema
 from ui import kesalahan as ui_kesalahan
 from ui.komponen import URUTAN_KATEGORI, fmt, pilih_periode
@@ -39,6 +40,9 @@ if df.empty:
     st.warning("Tidak ada manpower yang cocok dengan filter.")
     st.stop()
 
+kes = sesi.kesalahan(periode, u)
+kes = kes[kes["id_manpower"].isin(df["id_manpower"])]            # ikut filter area/tipe/TL
+df = an.dengan_sp(df, kes)
 n = len(df)
 jml = df["kategori"].value_counts()
 sb, pb = int(jml.get("Sangat baik", 0)), int(jml.get("Perlu pembinaan", 0))
@@ -55,7 +59,7 @@ tema.baris_kartu([
     tema.kartu("Rata-rata skor sistem", fmt(df["skor_sistem"].mean()), kecil=True),
     tema.kartu("Rata-rata adjustment", fmt((df["skor_akhir"] - df["skor_sistem"]).mean(), 2), kecil=True),
     tema.kartu("Kategori Baik", str(int(jml.get("Baik", 0))), kecil=True, warna=tema.TEMA["primer"]),
-    tema.kartu("Kategori Cukup", str(int(jml.get("Cukup", 0))), kecil=True, warna=tema.TEMA["kuning"]),
+    tema.kartu("Kena SP", str(int(df["sp"].sum())), kecil=True, warna=tema.TEMA["merah"]),
 ])
 st.write("")
 
@@ -69,10 +73,9 @@ with kanan:
         r.insert(0, "peringkat", r.index + 1)
         tema.tabel(r, [K("peringkat", "#", "angka"), K("nama", "Nama"), K("tipe", "Tipe"),
                        K("area", "Area"), K("tl_nama", "TL"), K("skor_akhir", "Skor akhir", "skor"),
-                       K("kategori", "Kategori", "kategori")], tinggi=380)
-kes = sesi.kesalahan(periode, u)
-kes = kes[kes["id_manpower"].isin(df["id_manpower"])]            # ikut filter area/tipe/TL
+                       K("kategori", "Kategori", "kategori"), K("sp_label", "SP", "status"),
+                       K("sp_teks", "Pelanggaran SP", "panjang")], tinggi=380)
 ui_kesalahan.tampilkan(kes, periode, sesi.detail_scope(periode, u))
 st.write("")
-st.download_button("📥 Unduh ranking (CSV)", r.drop(columns=["tl_id"]).to_csv(index=False).encode("utf-8-sig"),
+st.download_button("📥 Unduh ranking (CSV)", r.drop(columns=["tl_id", "sp"]).to_csv(index=False).encode("utf-8-sig"),
                    file_name=f"ranking_kpi_{periode}.csv", mime="text/csv")

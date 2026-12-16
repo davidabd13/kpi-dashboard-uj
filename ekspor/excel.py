@@ -49,7 +49,7 @@ def buat_excel(d: dict) -> bytes:
     ws.title = "Info"
     info = [("Laporan KPI Manpower", ""), ("Periode", f"{d['periode']} ({tanggal_id(d['awal'])} – {tanggal_id(d['akhir'])})"),
             ("Tim", d["wilayah"]), ("Dibuat oleh", d["dibuat_oleh"]), ("Tanggal cetak", tanggal_id(d["tanggal_cetak"])),
-            ("Catatan", "Skor akhir = skor sistem + adjustment yang disetujui. Angka kesalahan adalah jumlah setelah adjustment.")]
+            ("Catatan", "Skor akhir = skor sistem + adjustment yang disetujui. Angka kesalahan adalah jumlah setelah adjustment. SP = pelanggaran melewati batas di Pengaturan.")]
     for i, (a, b) in enumerate(info, start=1):
         ws.cell(row=i, column=1, value=a).font = Font(bold=True, size=14 if i == 1 else 11)
         ws.cell(row=i, column=2, value=b)
@@ -60,7 +60,8 @@ def buat_excel(d: dict) -> bytes:
     skor = skor.merge(d["tim"][["id_manpower", "tl_nama"]].drop_duplicates("id_manpower"), on="id_manpower", how="left", suffixes=("_x", "")) if "tl_nama" not in skor.columns else skor
     _sheet(wb, "Ringkasan", skor, [("peringkat", "Peringkat", 10, None), ("nama", "Nama", 30, None), ("tipe", "Tipe", 10, None),
                                    ("area", "Area", 16, None), ("tl_nama", "TL", 20, None), ("skor_sistem", "Skor sistem", 12, "0.0"),
-                                   ("skor_akhir", "Skor akhir", 12, "0.0"), ("kategori", "Kategori", 18, None)])
+                                   ("skor_akhir", "Skor akhir", 12, "0.0"), ("kategori", "Kategori", 18, None),
+                                   ("sp_label", "SP", 6, None), ("sp_teks", "Pelanggaran SP", 60, None)])
     _sheet(wb, "Per Komponen", d["per_komponen"], [("label", "Komponen", 28, None), ("seharusnya", "Seharusnya", 12, "#,##0"),
                                                    ("kurang_sistem", "Salah/kurang (sistem)", 16, "#,##0"), ("dikoreksi", "Dikoreksi", 12, "#,##0"),
                                                    ("kurang_akhir", "Salah/kurang (akhir)", 16, "#,##0"), ("persen", "% akhir", 10, "0.0"),

@@ -73,6 +73,14 @@ account promo ada di `config/account_alias.yaml` (mis. Indomaret = IDM, Alfamart
   peringatan bila jam diubah setelah upload terakhir.
 - Check-in pertama sebelum 06:00 hanya dicatat (tidak mengurangi skor), kecuali hari stay di toko yang jamnya sudah diisi.
 
+## Tanda SP (Surat Peringatan) per bulan
+- SP bila pelanggaran **setelah adjustment disetujui** LEBIH DARI batas. Bawaan: terlambat > 3 kali, P&F tidak diinput > 0 toko,
+  P&F salah > 50 item, dokumentasi kurang > 0, promo tidak dikerjakan > 2 kali, expired tidak diinput > 0 toko. Tanpa keterangan tidak memicu SP.
+- SP hanya tanda, kecuali komponen yang dicentang "Nilai hangus" (bawaan: promo): nilainya menjadi 0 bulan itu. Adjustment yang
+  menurunkan pelanggaran sampai batas mengembalikan nilainya.
+- Komponen yang tidak dinilai (file tidak diunggah / tidak ada kewajiban) tidak memicu SP. Atur di Pengaturan > Aturan skor.
+- Tanda SP tampil di Dashboard, Tim Saya, Scorecard, dan export Excel (sheet Ringkasan).
+
 ## Laporan & export
 Menu **Laporan**: (1) **Excel** ringkasan (skor, total kesalahan per komponen dan per manpower, target call, absensi, temuan rinci, adjustment);
 (2) **PPT Monthly Review** memakai template di `assets/template_monthly_review.pptx` (Kuota Manpower, Absensi, Target Call terisi otomatis;
