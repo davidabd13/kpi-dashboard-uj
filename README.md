@@ -20,7 +20,7 @@ ui/                    tema (warna/CSS di ui/tema.py), komponen tampilan, pengin
 ekspor/                pembuat Excel (excel.py), PPT dari template (ppt.py), klasifikasi absen (absen.py)
 assets/                logo.png dan template_monthly_review.pptx (template PPT Blesscom)
 config/                kpi_default.yaml (bobot & aturan), column_mapping.yaml (nama kolom file upload)
-sql/                   001 skema, 002 keamanan, 003 seed, 004 tambahan, 005-006 (database lama), 007 perbaikan, 008 jadwal shift (lama), 009 tim & area, 010 jam toko
+sql/                   001 skema, 002 keamanan, 003 seed, 004 tambahan, 005-006 (database lama), 007 perbaikan, 008 jadwal shift (lama), 009 tim & area, 010 jam toko, 011 bukan toko shift
 tests/                 unit test (python -m unittest discover -s tests -t .)
 .github/workflows/     keepalive.yml (anti auto-pause)
 ```
@@ -29,9 +29,9 @@ tests/                 unit test (python -m unittest discover -s tests -t .)
 1. `python -m venv .venv && source .venv/bin/activate` (Windows: `.venv\Scripts\activate`)
 2. `pip install -r requirements.txt`
 3. Buat project Supabase, lalu di **SQL Editor** jalankan berurutan: `sql/001_schema.sql`, `002_keamanan.sql`,
-   `003_seed.sql`, `004_tambahan.sql`, lalu **`007_perbaikan.sql`, `008_jadwal_shift.sql`, `009_tim_area.sql`, dan `010_jam_toko.sql` (wajib untuk semua instalasi)**.
+   `003_seed.sql`, `004_tambahan.sql`, lalu **`007_perbaikan.sql`, `008_jadwal_shift.sql`, `009_tim_area.sql`, `010_jam_toko.sql`, dan `011_bukan_shift.sql` (wajib untuk semua instalasi)**.
    Database lama (sudah berjalan dari versi sebelumnya): jalankan juga `005_password_123456.sql` (fungsi password awal 123456; password yang ada tidak diubah)
-   dan `006_rincian_adjustment.sql` (kolom rincian temuan pada adjustment) bila belum, lalu `007`, `008`, `009`, dan `010`.
+   dan `006_rincian_adjustment.sql` (kolom rincian temuan pada adjustment) bila belum, lalu `007`, `008`, `009`, `010`, dan `011`.
    Setelah `009` dijalankan, jangan jalankan `007` lagi (file akan menolak dengan pesan galat).
 4. Salin `.streamlit/secrets.toml.example` menjadi `.streamlit/secrets.toml`, isi URL dan **service_role key**
    (Project Settings > API). Jangan commit file ini.
@@ -67,7 +67,8 @@ account promo ada di `config/account_alias.yaml` (mis. Indomaret = IDM, Alfamart
 - **Hari stay (hanya 1 toko di rencana call; SPG, MD MOD, MD MIX)** dinilai dari rentang jam masuk toko itu di menu **Jadwal Shift**
   (pagi min/max, siang min/max). Yang dinilai check-in PERTAMA hari itu: di luar rentang = terlambat; sebelum jam minimal = temuan
   yang perlu di-adjust. Toko yang jamnya belum diisi: keterlambatannya belum dinilai.
-- **Daftar toko terisi otomatis** saat laporan call disimpan; toko temuan baru muncul di bawah untuk diisi TL/admin.
+- **Daftar toko terisi otomatis** saat laporan call disimpan; toko temuan baru muncul di bawah untuk diisi TL/admin. Jam yang sudah
+  diisi tidak berubah saat upload ulang. Toko yang terbaca stay tetapi bukan toko shift: centang **Bukan toko shift** (dinilai batas mobile).
 - **Hari dengan 2 toko atau lebih (mobile):** terlambat bila check-in pertama melewati 09:00 (Pengaturan > Jam masuk mobile).
 - **Perubahan jam baru berlaku setelah laporan call diunggah ulang** (admin). Halaman Jadwal Shift dan Update Data menampilkan
   peringatan bila jam diubah setelah upload terakhir.

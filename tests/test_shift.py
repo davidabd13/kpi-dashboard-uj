@@ -65,6 +65,12 @@ class TestTokoStay(unittest.TestCase):
         _, h = telat(rows)
         self.assertEqual(h.toko_stay.to_dict("records"), [{"kode_toko": "T1", "tl": "Jakarta 1", "area": "Cibitung"}])
 
+    def test_bukan_toko_shift_memakai_batas_mobile(self):
+        n, h = telat(spg(t(8, 59), t(9, 30), t(13, 30)), {"T1": "bukan shift"})
+        self.assertEqual((n, tanggal(h, "terlambat")), (2, [d(3), d(4)]))       # batas 09:00, bukan rentang toko
+        self.assertEqual(tanggal(h, "jam_toko_belum_diisi"), [])
+        self.assertFalse(any("belum diisi" in w for w in h.peringatan))
+
 
 class TestMobile(unittest.TestCase):
     def test_dua_toko_memakai_batas_mobile(self):

@@ -52,6 +52,38 @@ class TestJamToko(Lingkungan):
         with self.assertRaises(TidakBerwenang):
             js.simpan(self.repo, TL3, [jam("S4", "07:00", "09:00")])
 
+    def test_bukan_toko_shift(self):
+        js.simpan(self.repo, TL1, [{**jam("S4"), "bukan_shift": True}])
+        self.assertTrue(self.baris("S4")["bukan_shift"])
+        daftar = js.daftar(self.repo, ADMIN)
+        self.assertEqual((daftar["kode_toko"].iloc[-1], daftar["status"].iloc[-1]), ("S4", "Bukan toko shift"))
+        self.unggah()                                                                       # unggah ulang: tetap bukan shift, tidak muncul lagi sebagai baru
+        self.assertTrue(self.baris("S4")["bukan_shift"])
+        lama = js.daftar(self.repo, ADMIN)
+        baru = lama.copy()
+        baru.loc[baru["kode_toko"] == "S4", "bukan_shift"] = False                          # dibatalkan lewat tabel
+        self.assertEqual([(b["kode_toko"], b["bukan_shift"]) for b in js.beda(lama, baru)], [("S4", False)])
+        js.simpan(self.repo, ADMIN, js.beda(lama, baru))
+        self.assertFalse(self.baris("S4")["bukan_shift"])
+
+    def test_kolom_bukan_shift_belum_ada_memberi_petunjuk_sql(self):
+        asli = self.k.table
+
+        def table(nama):
+            q = asli(nama)
+            if nama == "jam_toko":
+                jalan = q.execute
+
+                def execute():
+                    if q.op == "upsert" and any("bukan_shift" in r for r in q.payload):
+                        raise RuntimeError("Could not find the 'bukan_shift' column of 'jam_toko' in the schema cache")
+                    return jalan()
+                q.execute = execute
+            return q
+        self.k.table = table
+        with self.assertRaisesRegex(GagalValidasi, "011_bukan_shift.sql"):
+            js.simpan(self.repo, ADMIN, [jam("S4", "07:00", "09:00")])
+
     def test_jam_tidak_valid_ditolak_dan_tidak_ada_yang_tersimpan(self):
         for salah in (("07:00", None), (None, None, "13:00", None), ("09:00", "07:00"), ("jam 7", "09:00"), ("07:00", "13:30", "13:00", "14:30")):
             with self.subTest(salah=salah), self.assertRaises(GagalValidasi):

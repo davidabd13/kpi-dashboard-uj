@@ -23,7 +23,7 @@ if pesan:
 
 st.caption("Toko muncul otomatis bila di laporan call ada SPG/MD yang hanya punya **1 toko dalam sehari** (stay). Yang dinilai adalah "
            "**check-in pertama** hari itu: di luar rentang pagi dan siang dihitung terlambat, dan sebelum jam minimal menjadi temuan yang "
-           "perlu di-adjust. Kosongkan shift yang tidak dipakai toko itu. "
+           "perlu di-adjust. Kosongkan shift yang tidak dipakai toko itu. Toko yang sebenarnya bukan toko shift: centang **Bukan toko shift**. "
            f"Hari dengan 2 toko atau lebih tetap memakai batas {batas_mobile(cfg):%H:%M}.")
 if semua.empty:
     st.info("Belum ada toko stay. Daftar terisi otomatis setelah admin menyimpan laporan call di menu Update Data.")
@@ -42,10 +42,10 @@ with st.expander("🔎 Filter", expanded=True):
     area = ingat.multiselect("Area", sorted(a for a in df["area"].unique() if a), "area", "js_area")
     df = df[df["area"].isin(area)] if area else df
     if st.checkbox("Hanya yang belum diisi", key="js_kosong"):
-        df = df[~df["terisi"]]
+        df = df[df["status"] == js.STATUS[1]]
 df = df.reset_index(drop=True)
 
-belum = int((~semua["terisi"]).sum())
+belum = int((semua["status"] == js.STATUS[1]).sum())
 if belum:
     st.warning(f"{belum} dari {len(semua)} toko belum diisi jam masuknya. Keterlambatan di toko itu belum dinilai.")
 if df.empty:
@@ -53,15 +53,17 @@ if df.empty:
     st.stop()
 
 # Jam ditampilkan sebagai teks: kolom yang seluruhnya kosong tidak dikenali sebagai jam oleh st.data_editor
-tabel = df.assign(status=df["terisi"].map({True: "Terisi", False: "⚠️ Belum diisi"}),
-                  **{j: df[j].map(lambda v: f"{v:%H:%M}" if v else "") for j in js.JAM})
+tabel = df.assign(**{j: df[j].map(lambda v: f"{v:%H:%M}" if v else "") for j in js.JAM})
 jam = {j: st.column_config.TextColumn(label, help="Format HH:MM, contoh 07:00") for j, label in
        zip(js.JAM, ("Pagi: jam minimal", "Pagi: jam maksimal", "Siang: jam minimal", "Siang: jam maksimal"))}
 # Kunci widget memuat filter: pilihan lain = tabel baru, sehingga edit tidak menempel ke baris toko yang salah
 kunci = f"js_{st.session_state.get('js_versi', 0)}_{hash(tuple(df['kode_toko']))}"
 edit = st.data_editor(tabel, hide_index=True, use_container_width=True, key=kunci, disabled=["tl_nama", "area", "kode_toko", "status"],
-                      column_order=["tl_nama", "area", "kode_toko", *js.JAM, "status"],
-                      column_config={"tl_nama": "TL", "area": "Area", "kode_toko": "Nama Outlet", **jam, "status": "Status"})
+                      column_order=["tl_nama", "area", "kode_toko", *js.JAM, "bukan_shift", "status"],
+                      column_config={"tl_nama": "TL", "area": "Area", "kode_toko": "Nama Outlet", **jam, "status": "Status",
+                                     "bukan_shift": st.column_config.CheckboxColumn(
+                                         "Bukan toko shift", help="Centang bila toko ini terbaca 1 toko sehari tetapi bukan toko shift. "
+                                         f"Hari kerja di toko ini dinilai dengan batas mobile {batas_mobile(cfg):%H:%M}.")})
 if st.button("💾 Simpan jam toko", type="primary"):
     perubahan = js.beda(tabel, edit)
     if not perubahan:

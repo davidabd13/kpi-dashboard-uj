@@ -17,7 +17,8 @@ from summary.skema import KOLOM
 from summary.util import ke_jam, kosong, norm_besar, teks
 
 JAM = ("pagi_min", "pagi_max", "siang_min", "siang_max")
-KOLOM_DAFTAR = ["tl_id", "tl_nama", "area", "kode_toko", *JAM, "terisi"]
+STATUS = ("Terisi", "⚠️ Belum diisi", "Bukan toko shift")       # urutan tampil: yang belum diisi di bawah yang terisi
+KOLOM_DAFTAR = ["tl_id", "tl_nama", "area", "kode_toko", *JAM, "bukan_shift", "terisi", "status"]
 
 
 def _cek(user: dict) -> None:
@@ -47,8 +48,11 @@ def daftar(repo, user: dict) -> pd.DataFrame:
     baris = _baca(repo, {"tl_id": user["id"]} if user["peran"] == "tl" else None)
     nama = nama_pengguna(repo)
     df = pd.DataFrame([{**r, **{j: ke_jam(r.get(j)) for j in JAM}, "tl_nama": nama.get(r.get("tl_id"), "-"),
-                        "area": teks(r.get("area")), "terisi": bool(rentang_toko(r))} for r in baris], columns=KOLOM_DAFTAR)
-    return df.sort_values(["terisi", "tl_nama", "area", "kode_toko"], ascending=[False, True, True, True]).reset_index(drop=True)
+                        "area": teks(r.get("area")), "bukan_shift": r.get("bukan_shift") == True, "terisi": bool(rentang_toko(r))}  # noqa: E712
+                       for r in baris], columns=KOLOM_DAFTAR)
+    df["status"] = [STATUS[2] if b else STATUS[0] if t else STATUS[1] for b, t in zip(df["bukan_shift"], df["terisi"])]
+    urut = df["status"].map({s: i for i, s in enumerate(STATUS)})
+    return df.assign(_u=urut).sort_values(["_u", "tl_nama", "area", "kode_toko"]).drop(columns="_u").reset_index(drop=True)
 
 
 def _jam_valid(toko: str, p: dict) -> dict:
@@ -69,8 +73,8 @@ def _jam_valid(toko: str, p: dict) -> dict:
 
 
 def simpan(repo, user: dict, perubahan: list[dict]) -> int:
-    """perubahan: [{kode_toko, pagi_min, pagi_max, siang_min, siang_max}]. Semua divalidasi dulu; bila satu salah, tidak ada
-    yang disimpan. Semua jam kosong = kembali ke 'belum diisi'."""
+    """perubahan: [{kode_toko, pagi_min, pagi_max, siang_min, siang_max, bukan_shift?}]. Semua divalidasi dulu; bila satu salah,
+    tidak ada yang disimpan. Semua jam kosong = kembali ke 'belum diisi'. bukan_shift=True = dinilai dengan batas mobile."""
     _cek(user)
     lama = {r["kode_toko"]: r for r in _baca(repo)}
     baris = []
@@ -80,13 +84,21 @@ def simpan(repo, user: dict, perubahan: list[dict]) -> int:
             raise GagalValidasi(f"Toko {toko} tidak ada di daftar")
         if user["peran"] == "tl" and lama[toko].get("tl_id") != user["id"]:
             raise TidakBerwenang(f"{toko} bukan toko tim Anda")
-        baris.append({"kode_toko": toko, **_jam_valid(toko, p), "diubah_oleh": user["id"], "diubah_at": sekarang().isoformat()})
+        bukan = bool(p.get("bukan_shift", lama[toko].get("bukan_shift") == True))
+        baris.append({"kode_toko": toko, **_jam_valid(toko, p), "bukan_shift": bukan,
+                      "diubah_oleh": user["id"], "diubah_at": sekarang().isoformat()})
     if not baris:
         return 0
-    repo.upsert("jam_toko", baris, "kode_toko")
+    try:
+        repo.upsert("jam_toko", baris, "kode_toko")
+    except Exception as e:  # noqa: BLE001
+        if "bukan_shift" in str(e):
+            raise GagalValidasi("Kolom bukan_shift belum ada di database. Jalankan sql/011_bukan_shift.sql di Supabase SQL Editor, "
+                                "lalu coba lagi.") from e
+        raise
     catat_audit(repo, user, "ubah_jam_toko", "jam_toko", None,
-                sebelum=[{k: lama[b["kode_toko"]].get(k) for k in ("kode_toko", *JAM)} for b in baris],
-                sesudah=[{k: b[k] for k in ("kode_toko", *JAM)} for b in baris])
+                sebelum=[{k: lama[b["kode_toko"]].get(k) for k in ("kode_toko", *JAM, "bukan_shift")} for b in baris],
+                sesudah=[{k: b[k] for k in ("kode_toko", *JAM, "bukan_shift")} for b in baris])
     return len(baris)
 
 
@@ -95,8 +107,9 @@ def beda(lama: pd.DataFrame, baru: pd.DataFrame) -> list[dict]:
     hasil = []
     for a, b in zip(lama.to_dict("records"), baru.to_dict("records")):
         salah_ketik = any(ke_jam(b[j]) is None and not kosong(b[j]) for j in JAM)      # diteruskan agar simpan() memberi pesan
-        if salah_ketik or any(ke_jam(a[j]) != ke_jam(b[j]) for j in JAM):
-            hasil.append({"kode_toko": a["kode_toko"], **{j: b[j] for j in JAM}})
+        ganti_tanda = bool(a.get("bukan_shift")) != bool(b.get("bukan_shift"))
+        if salah_ketik or ganti_tanda or any(ke_jam(a[j]) != ke_jam(b[j]) for j in JAM):
+            hasil.append({"kode_toko": a["kode_toko"], **{j: b[j] for j in JAM}, "bukan_shift": bool(b.get("bukan_shift"))})
     return hasil
 
 

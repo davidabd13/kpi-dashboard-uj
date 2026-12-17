@@ -4,7 +4,8 @@ Yang dinilai adalah check-in PERTAMA hari itu:
 - Hari stay (hanya 1 toko di rencana call, semua jabatan): memakai rentang jam masuk toko itu (menu Jadwal Shift).
   Di dalam rentang pagi atau siang = normal; sebelum jam minimal = temuan tersendiri; selain itu = terlambat.
   Keduanya dihitung sampai di-adjust TL. Jam toko belum diisi = belum dinilai, hanya dicatat.
-- Hari dengan 2 toko atau lebih: terlambat bila melewati batas mobile (config `shift.mobile.batas`).
+- Hari dengan 2 toko atau lebih, atau di toko bertanda 'bukan toko shift': terlambat bila melewati batas mobile
+  (config `shift.mobile.batas`).
 """
 from __future__ import annotations
 
@@ -73,7 +74,7 @@ def hitung(k: Konteks) -> tuple[list[dict], list[dict]]:
             continue
         toko = toko_per_hari.get(tgl, set())
         rentang = None
-        if len(toko) == 1:                                   # stay
+        if len(toko) == 1 and next(iter(toko)) not in k.toko_mobile:   # stay (toko 'bukan toko shift' = aturan mobile)
             nama_toko = next(iter(toko))
             rentang = k.jam_toko.get(nama_toko)
             if rentang:

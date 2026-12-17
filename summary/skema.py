@@ -20,7 +20,7 @@ KOLOM: dict[str, list[str]] = {
     "list_skp": ["id_skp", "kode_toko", "account", "area", "id_manpower", "jenis_display",
                  "jumlah_titik", "tanggal_mulai", "tanggal_selesai", "min_dokumentasi", "status"],
     # --- rentang jam masuk per toko stay: dari database (menu Jadwal Shift), tidak diunggah ---
-    "jam_toko": ["kode_toko", "pagi_min", "pagi_max", "siang_min", "siang_max"],
+    "jam_toko": ["kode_toko", "pagi_min", "pagi_max", "siang_min", "siang_max", "bukan_shift"],
     "ref_pf_mandatory": ["id_manpower", "jabatan", "area", "id_outlet", "kode_toko"],
     "ref_promo_wajib": ["nomor", "account", "promo", "mekanisme", "tgl_awal", "tgl_akhir", "produk", "brand",
                         "ukuran", "product_line"],

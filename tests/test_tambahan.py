@@ -24,8 +24,9 @@ TL3 = {"id": "tl3", "nama": "TL Outer Island", "peran": "tl"}
 
 def jalankan(rows, extra=None, cfg=None, jam_toko=None):
     turunan, _ = turunkan(lap(rows), ALIAS)
-    if jam_toko:                                            # {toko: (pagi_min, pagi_max, siang_min, siang_max)}
+    if jam_toko:                                            # {toko: (pagi_min, pagi_max, siang_min, siang_max)} atau {toko: "bukan shift"}
         extra = {**(extra or {}), "jam_toko": buat_df("jam_toko", [
+            {"kode_toko": tk, "bukan_shift": True} if jam == "bukan shift" else
             dict(zip(("kode_toko", "pagi_min", "pagi_max", "siang_min", "siang_max"), (tk, *jam))) for tk, jam in jam_toko.items()])}
     return hitung_periode({**turunan, **(extra or {})}, P, cfg or muat_default())
 

@@ -28,6 +28,7 @@ class Konteks:
     promo_wajib: dict = field(default_factory=dict)   # ACCOUNT -> [{"promo","produk","awal","akhir"}]
     akun_toko: dict = field(default_factory=dict)     # KODE_TOKO -> ACCOUNT
     jam_toko: dict = field(default_factory=dict)      # KODE_TOKO -> rentang jam masuk toko stay (absensi.rentang_toko)
+    toko_mobile: set = field(default_factory=set)     # toko bertanda 'bukan toko shift': dinilai dengan batas mobile
     ada: dict = field(default_factory=dict)           # file input yang diunggah: price_facing, dokumentasi_sewa, promo_own, expired_date
 
     def akun(self, kode_toko: str) -> str:

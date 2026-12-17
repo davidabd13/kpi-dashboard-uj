@@ -93,10 +93,11 @@ def hitung_periode(data: dict[str, pd.DataFrame], periode: str, cfg: dict) -> Ha
 
     # Rentang jam masuk per toko stay (menu Jadwal Shift); toko yang jamnya kosong tidak ikut
     jam_df = data.get("jam_toko")
-    jam_toko = {} if jam_df is None or jam_df.empty else {
-        r["kode_toko"]: rentang for r in _normalisasi(jam_df, "jam_toko").to_dict("records") if (rentang := absensi.rentang_toko(r))}
+    jam_rows = [] if jam_df is None or jam_df.empty else _normalisasi(jam_df, "jam_toko").to_dict("records")
+    toko_mobile = {r["kode_toko"] for r in jam_rows if r.get("bukan_shift") == True}  # noqa: E712 (juga numpy bool)
+    jam_toko = {r["kode_toko"]: rentang for r in jam_rows if r["kode_toko"] not in toko_mobile and (rentang := absensi.rentang_toko(r))}
     toko_stay = _toko_stay(d["itinerary"], master)
-    belum = sorted(set(toko_stay["kode_toko"]) - set(jam_toko))
+    belum = sorted(set(toko_stay["kode_toko"]) - set(jam_toko) - toko_mobile)
     if belum:
         peringatan.append(f"{len(belum)} toko stay belum diisi jam masuknya; keterlambatan di toko itu belum dinilai. "
                           f"Simpan hasil ini, isi di menu Jadwal Shift, lalu unggah ulang laporan call (contoh: {', '.join(belum[:3])})")
@@ -157,7 +158,7 @@ def hitung_periode(data: dict[str, pd.DataFrame], periode: str, cfg: dict) -> Ha
             dokumentasi=sub("dokumentasi_sewa", m.id_manpower), promo=sub("promo_own", m.id_manpower),
             expired=sub("expired_date", m.id_manpower), skp=sub("list_skp", m.id_manpower),
             pf_orang=pf_orang.get(m.id_manpower, set()), pf_global=pf_global, promo_wajib=promo_wajib, akun_toko=akun_toko, ada=ada,
-            jam_toko=jam_toko,
+            jam_toko=jam_toko, toko_mobile=toko_mobile,
         )
         tdk = k.pf_orang - {teks(x) for x in k.itinerary["kode_toko"]}
         if tdk:
